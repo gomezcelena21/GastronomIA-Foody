@@ -27,7 +27,8 @@ const DEF: Prof = { name: '', email: '', bio: '', cuisines: [], tacc: false, veg
 const CUIS: [string, string][] = [['Todas', ''], ['Italiana', 'italiana'], ['Pizza', 'pizzeria'], ['Hamburguesas', 'hamburguesa'], ['Sushi', 'japonesa'], ['Asiática', 'asiatica'], ['Parrilla', 'parrilla'], ['Café', 'cafe'], ['Comida rápida', 'comida_rapida']]
 const EMO: Record<string, string> = { pizzeria: '🍕', hamburguesa: '🍔', japonesa: '🍣', cafe: '☕', parrilla: '🥩', italiana: '🍝', asiatica: '🥢', china: '🥡', mexicana: '🌮', comida_rapida: '🍟', peruana: '🐟', sandwicheria: '🥪' }
 const TABS: [Tab, string, string][] = [['chat', '💬', 'Chat'], ['explorar', '🔍', 'Explorar'], ['lugares', '📍', 'Mis lugares'], ['favoritos', '♡', 'Favoritos'], ['premium', '💎', 'Premium'], ['perfil', '👤', 'Perfil']]
-const SUG = ['Restaurantes en Palermo', 'Opciones sin TACC en Belgrano', 'Parrillas en Recoleta', 'Comida vegana en Caballito']
+// Sugerencias de todo el país (la base cubre las 24 provincias, no solo CABA)
+const SUG = ['Restaurantes en Palermo', 'Opciones sin TACC en Córdoba', 'Parrillas en Mendoza', 'Comida vegana en Rosario']
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const norm = (r: any): Place => {
