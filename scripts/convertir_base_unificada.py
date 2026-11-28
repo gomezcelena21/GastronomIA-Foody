@@ -227,12 +227,24 @@ CAMPOS = ["id_origen", "nombre", "provincia", "ciudad", "barrio", "region", "par
           "telefono", "website", "sin_tacc", "vegetariano", "vegano", "sin_lactosa", "dato_inferido", "fuente", "fecha_dato"]
 
 
+_NOMBRE_BASURA = re.compile(
+    r"^\s*(\d{3}\s+(not found|forbidden|bad gateway|internal server error|service unavailable)|not found|page not found|"
+    r"error( \d{3})?|access denied|forbidden|untitled|sin nombre|null|none|nan|undefined|test|prueba)\s*$", re.I)
+
+
+def nombre_basura(nombre) -> bool:
+    """True si el «nombre» es en realidad una página de error o un valor de relleno (p. ej. «404 Not Found»,
+    que una carga web fallida dejó como local y Foody llegó a recomendar a una persona celíaca)."""
+    n = limpio(nombre)
+    return not n or bool(_NOMBRE_BASURA.match(n))
+
+
 def fila_a_registro(f: dict, incluir_baja=False, sin_google=False):
     """Una fila de la hoja «Lugares» -> registro del CSV (o None si se descarta)."""
     if motivo_fuera_de_argentina(f):
         return None
     nombre = limpio(f.get("Nombre"), 300)
-    if not nombre:
+    if nombre_basura(nombre):
         return None
     fuente = limpio(f.get("Fuente(s)"))
     tipo_fuente = fuente_tipo(fuente)

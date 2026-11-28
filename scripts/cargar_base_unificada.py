@@ -21,6 +21,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # para importar convertir_base_unificada.nombre_basura
 from geografia import coordenadas_en_argentina, normalizar_provincia  # noqa: E402
 
 CSV_POR_DEFECTO = RAIZ / "data" / "dataset_unificado_ARGENTINA.csv"
@@ -28,7 +29,7 @@ LOTE = 1000
 
 # tipo de fuente -> (nombre, url, licencia, fiabilidad, notas)
 FUENTES = {
-    "overture": ("Overture Maps Foundation (release 2026-10-21.0)", "https://overturemaps.org", "CDLA-Permissive-2.0", "public_source",
+    "overture": ("Overture Maps Foundation (releases 2026-10-21.0 y 2026-11-18.0)", "https://overturemaps.org", "CDLA-Permissive-2.0", "public_source",
                  "Atribución obligatoria a Overture Maps Foundation. Lugares sin verificar con el local."),
     "osm": ("OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", "ODbL", "public_source",
             "© OpenStreetMap contributors, licencia ODbL."),
@@ -57,7 +58,11 @@ def fila_argentina(r: dict) -> bool:
     """True si la fila del CSV tiene una provincia argentina y coordenadas dentro del país.
 
     Es una segunda barrera: el CSV ya sale filtrado de scripts/convertir_base_unificada.py.
+    También descarta nombres que son páginas de error o relleno («404 Not Found»).
     """
+    from convertir_base_unificada import nombre_basura
+    if nombre_basura(r.get("nombre")):
+        return False
     if not normalizar_provincia(r.get("provincia")):
         return False
     la, lo = _numero(r.get("latitud")), _numero(r.get("longitud"))
