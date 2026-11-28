@@ -237,14 +237,18 @@ def search_restaurants(
     """Search restaurants with various filters."""
     
     query = db.query(Restaurant).filter(Restaurant.is_active == True)
-    
+
+    def contiene(columna, texto):
+        """Coincidencia sin tildes ni mayúsculas («Cordoba» encuentra «Córdoba»; antes daba 0 resultados)."""
+        return func.translate(columna, diseno.TILDES_DE, diseno.TILDES_A).ilike(diseno.patron_busqueda(texto), escape="\\")
+
     # Province filter
     if province:
-        query = query.filter(Restaurant.province.ilike(f"%{province}%"))
-    
+        query = query.filter(contiene(Restaurant.province, province))
+
     # City filter
     if city:
-        query = query.filter(Restaurant.city.ilike(f"%{city}%"))
+        query = query.filter(contiene(Restaurant.city, city))
     
     # Cuisine filter
     if cuisine:
@@ -256,13 +260,13 @@ def search_restaurants(
     
     # Neighborhood filter
     if neighborhood:
-        query = query.filter(Restaurant.neighborhood.ilike(f"%{neighborhood}%"))
+        query = query.filter(contiene(Restaurant.neighborhood, neighborhood))
 
     # Región (CABA/GBA/Interior), partido de GBA y zona macro
     for valor, columna in ((region, Restaurant.region), (district, Restaurant.district),
                            (zone, Restaurant.zone_macro)):
         if valor:
-            query = query.filter(columna.ilike(f"%{valor}%"))
+            query = query.filter(contiene(columna, valor))
 
     # Dietary filters (restricciones alimentarias)
     for flag, col in ((gluten_free, RestaurantFeature.has_gluten_free_options),
@@ -274,7 +278,7 @@ def search_restaurants(
 
     # Text search
     if search:
-        query = query.filter(Restaurant.name.ilike(f"%{search}%"))
+        query = query.filter(contiene(Restaurant.name, search))
     
     # Geospatial filter using PostGIS: primero descarta por radio (índice GiST)
     # y recién después ordena por cercanía con el operador KNN (<->).

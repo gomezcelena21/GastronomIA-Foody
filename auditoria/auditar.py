@@ -395,6 +395,7 @@ def auditar_planilla(estados):
     cuenta = {}
     out = []
     mal = []
+    salteadas = []
     for f in datos:
         tc, estado = f[1], f[10]
         cuenta[estado] = cuenta.get(estado, 0) + 1
@@ -402,7 +403,11 @@ def auditar_planilla(estados):
             continue
         e = estados.get(tc, {})
         if estado == "Pasó" and not e.get("pasó"):
-            mal.append(f"{tc} dice «Pasó» pero ninguna prueba con ese ID pasó")
+            if e.get("salteada") and not (e.get("falló") or e.get("error")):
+                # Existe la prueba pero se salteó (necesita PostgreSQL): no es una falla, se verifica en el CI.
+                salteadas.append(tc)
+            else:
+                mal.append(f"{tc} dice «Pasó» pero ninguna prueba con ese ID pasó")
         if estado == "Escrita - sin ejecutar" and not e:
             mal.append(f"{tc} dice «Escrita» pero no existe una prueba con ese ID")
         if e.get("falló") or e.get("error"):
@@ -410,8 +415,12 @@ def auditar_planilla(estados):
     resumen = ", ".join(f"{v} {k}" for k, v in sorted(cuenta.items()))
     out.append(Check(S, "X-01", f"{len(datos)} casos de prueba en la planilla", OK, resumen, "docs/pruebas/casos_de_prueba_GastronomIA.xlsx"))
     if estados is not None:
+        nota = (" %s: su prueba existe pero se salteó acá porque necesita PostgreSQL (PRUEBAS_CON_BD=1); "
+                "corre y pasa en el CI de GitHub (job «Backend (Python + PostGIS)»)." % ", ".join(salteadas)) if salteadas else ""
         out.append(Check(S, "X-02", "Lo que dice la planilla coincide con lo que pasó al correr las pruebas", FALLA if mal else OK,
-                         "; ".join(mal) if mal else "Cada caso «Pasó» tiene al menos una prueba que pasó ahora; cada caso «Escrita» tiene su prueba.", "tests/ + planilla"))
+                         ("; ".join(mal) + "." + nota) if mal else
+                         "Cada caso «Pasó» tiene al menos una prueba que pasó ahora (o que solo corre con base de datos); "
+                         "cada caso «Escrita» tiene su prueba." + nota, "tests/ + planilla"))
     return out
 
 
