@@ -283,15 +283,15 @@ class ChatService:
             WHERE r.is_active = TRUE
         """
 
-        params = {}
+        params = {"_de": diseno.TILDES_DE, "_a": diseno.TILDES_A}   # para comparar sin tildes («Cordoba» = «Córdoba»)
 
         if args.get("provincia"):
-            consulta += " AND r.province ILIKE :provincia"
-            params["provincia"] = f"%{args['provincia']}%"
+            consulta += " AND " + diseno.sql_sin_tildes("r.province") + " ILIKE :provincia"
+            params["provincia"] = diseno.patron_busqueda(args["provincia"])
 
         if args.get("ciudad"):
-            consulta += " AND r.city ILIKE :ciudad"
-            params["ciudad"] = f"%{args['ciudad']}%"
+            consulta += " AND " + diseno.sql_sin_tildes("r.city") + " ILIKE :ciudad"
+            params["ciudad"] = diseno.patron_busqueda(args["ciudad"])
 
         if args.get("tipo_cocina"):
             cuisines = args["tipo_cocina"]
@@ -307,8 +307,8 @@ class ChatService:
             params["precio_max"] = args["precio_maximo"]
 
         if args.get("buscar_texto"):
-            consulta += " AND r.name ILIKE :search"
-            params["search"] = f"%{args['buscar_texto']}%"
+            consulta += " AND " + diseno.sql_sin_tildes("r.name") + " ILIKE :search"
+            params["search"] = diseno.patron_busqueda(args["buscar_texto"])
 
         # Restricciones alimentarias. Se piden primero las que la fuente declara
         # (TRUE). Si no alcanzan, se completan con las que NO tienen dato (NULL),

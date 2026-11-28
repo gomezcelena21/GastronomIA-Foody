@@ -163,6 +163,38 @@ class ApiConBaseDeDatos(unittest.TestCase):
     def tearDownClass(cls):
         main.app.dependency_overrides.pop(main.usuario_actual, None)
 
+    def test_00_busqueda_sin_tildes(self):
+        # «Cordoba» devolvía 0 locales de Córdoba y «Lanus» 6 de 547: la búsqueda distinguía tildes.
+        from sqlalchemy import text as sql
+        from database import engine
+        import chat_service
+        with engine.begin() as cx:
+            rid = cx.execute(sql("INSERT INTO restaurants (name, province, city, source_type, fetched_date) "
+                                 "VALUES ('Café Ñandú Prueba', 'Córdoba', 'Lanús Oeste', 'osm', CURRENT_DATE) "
+                                 "RETURNING restaurant_id")).scalar()
+        try:
+            for params in ({"province": "Cordoba", "search": "cafe nandu prueba"},
+                           {"city": "lanus", "search": "CAFÉ ÑANDÚ"},
+                           {"province": "córdoba", "city": "Lanús", "search": "nandu"}):
+                r = self.c.get("/api/restaurants", params=dict(params, limit=100))
+                self.assertEqual(r.status_code, 200, params)
+                self.assertIn(rid, [x["restaurant_id"] for x in r.json()["results"]], params)
+            # «50%» no es un comodín: no debe traer todo
+            r = self.c.get("/api/restaurants", params={"search": "%", "limit": 5})
+            self.assertEqual(r.json()["total"], 0)
+            # La herramienta del chat (la que usan la IA y el modo sin IA) también compara sin tildes
+            from database import SessionLocal
+            db = SessionLocal()
+            try:
+                res = chat_service.ChatService(db=db, gemini_api_key="")._execute_tool(
+                    "buscar_restaurantes", {"provincia": "Cordoba", "ciudad": "Lanus", "buscar_texto": "cafe nandu"})
+            finally:
+                db.close()
+            self.assertIn("Café Ñandú Prueba", [x.get("name") for x in res.get("restaurants", [])])
+        finally:
+            with engine.begin() as cx:
+                cx.execute(sql("DELETE FROM restaurants WHERE restaurant_id = :i"), {"i": rid})
+
     def test_01_restricciones(self):
         r = self.c.get("/api/restricciones")
         self.assertEqual(r.status_code, 200)

@@ -74,6 +74,26 @@ def sanitizar_mensaje(texto: Any, maximo: int = MAX_MENSAJE) -> str:
     return limpio[:maximo]
 
 
+# ------------------------------------------------------- búsqueda de texto sin tildes
+# La gente escribe «Cordoba», «Lanus» o «panaderia»: con ILIKE solo, «Cordoba» no encontraba NINGÚN local de
+# Córdoba. Se compara sin tildes en los dos lados: en Python el texto del usuario (normalizar) y en SQL la
+# columna con translate() (nativa de PostgreSQL: no necesita la extensión unaccent ni cambiar la base).
+TILDES_DE = "áéíóúüàèìòùâêîôûäëïöñçÁÉÍÓÚÜÀÈÌÒÙÂÊÎÔÛÄËÏÖÑÇ"
+TILDES_A = "aeiouuaeiouaeiouaeionc" * 2
+
+
+def patron_busqueda(texto: Any) -> str:
+    """Texto del usuario -> patrón para `translate(columna, TILDES_DE, TILDES_A) ILIKE patrón`.
+    Sin tildes y con % y _ escapados (son comodines de LIKE: «50%» no debe significar «50 y cualquier cosa»)."""
+    t = normalizar(texto).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + t + "%"
+
+
+def sql_sin_tildes(columna_sql: str) -> str:
+    """Expresión SQL de la columna sin tildes, para consultas escritas a mano (usa los marcadores :_de y :_a)."""
+    return "translate(%s, :_de, :_a)" % columna_sql
+
+
 def normalizar_limite(valor: Any, por_defecto: int = 10, maximo: int = 25) -> int:
     """Convierte el límite en un entero acotado (evita SQL por f-string)."""
     try:
