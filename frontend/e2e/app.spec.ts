@@ -93,6 +93,29 @@ test.describe('Explorar', () => {
     await expect(page.locator('iframe[title="mapa"]')).toBeVisible()
     await expect(page.getByText('1 lugar').first()).toBeVisible()
   })
+
+  test('el lugar no se repite cuando barrio y ciudad coinciden', async ({ page }) => {
+    await apiBasica(page)
+    await page.route('**/api/restaurants?**', route => route.fulfill({
+      json: {
+        total: 2,
+        results: [
+          { restaurant_id: 8, name: 'Pizza Serrana', neighborhood: 'Córdoba', city: 'Cordoba', cuisine_type: ['pizzeria'] },
+          { restaurant_id: 9, name: 'Bodegón Sur', neighborhood: 'Lanús Oeste', city: 'Lanús Oeste (Lanús)', cuisine_type: ['comida_casera'] },
+        ],
+      },
+    }))
+
+    await entrarComoInvitado(page)
+    await page.getByRole('button', { name: /Explorar/ }).click()
+
+    const serrana = page.locator('.li').filter({ hasText: 'Pizza Serrana' })
+    await expect(serrana).toContainText('📍 Córdoba')
+    await expect(serrana).not.toContainText('Córdoba, Cordoba')
+    const bodegon = page.locator('.li').filter({ hasText: 'Bodegón Sur' })
+    await expect(bodegon).toContainText('📍 Lanús Oeste (Lanús)')
+    await expect(bodegon).not.toContainText('Lanús Oeste, Lanús Oeste')
+  })
 })
 
 test.describe('Comercios', () => {

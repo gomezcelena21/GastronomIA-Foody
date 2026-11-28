@@ -30,11 +30,27 @@ const TABS: [Tab, string, string][] = [['chat', '💬', 'Chat'], ['explorar', '�
 // Sugerencias de todo el país (la base cubre las 24 provincias, no solo CABA)
 const SUG = ['Restaurantes en Palermo', 'Opciones sin TACC en Córdoba', 'Parrillas en Mendoza', 'Comida vegana en Rosario']
 
+// Une barrio y ciudad sin repetir: «Córdoba, Córdoba» -> «Córdoba»; «Lanús Oeste» + «Lanús Oeste (Lanús)» ->
+// «Lanús Oeste (Lanús)». Compara sin tildes ni mayúsculas.
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+const unirLugar = (...partes: (string | null | undefined)[]): string => {
+  const out: string[] = []
+  for (const p of partes) {
+    const t = (p || '').trim()
+    if (!t) continue
+    const n = sinTildes(t)
+    const i = out.findIndex(o => { const m = sinTildes(o); return m === n || m.startsWith(n + ' (') || n.startsWith(m + ' (') })
+    if (i < 0) out.push(t)
+    else if (t.length > out[i].length) out[i] = t      // se queda con la más completa
+  }
+  return out.join(', ')
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const norm = (r: any): Place => {
   const f = r.features || r
   return {
-    id: r.restaurant_id, name: r.name, zone: [r.neighborhood, r.city].filter(Boolean).join(', '),
+    id: r.restaurant_id, name: r.name, zone: unirLugar(r.neighborhood, r.city),
     cuisine: r.cuisine_type || [], lat: r.latitude ?? undefined, lon: r.longitude ?? undefined,
     rating: r.rating ?? undefined, reviews: r.review_count ?? undefined, hours: r.opening_hours ?? undefined,
     price: r.price_range ?? undefined, src: r.source_name ?? r.source?.name ?? undefined, tacc: f.has_gluten_free_options, veg: f.has_vegetarian_options, vegan: f.has_vegan_options,
@@ -434,7 +450,7 @@ function Ficha({ p, prof, onClose }: { p: Place; prof: Prof; onClose: () => void
       <div className="ficha" role="dialog" aria-modal="true" aria-label={`Ficha de ${p.name}`} onClick={e => e.stopPropagation()}>
         <button className="x" onClick={onClose} aria-label="Cerrar">✕</button>
         <h3>{p.name}</h3>
-        <p className="m">📍 {[d?.address, d?.neighborhood, d?.city].filter(Boolean).join(', ') || p.zone}</p>
+        <p className="m">📍 {[d?.address, unirLugar(d?.neighborhood, d?.city)].filter(Boolean).join(', ') || p.zone}</p>
         {err && <p className="m">No pude cargar la ficha completa. Probá de nuevo en un momento.</p>}
         {!d && !err && <p className="m">Cargando…</p>}
         {d && <>
