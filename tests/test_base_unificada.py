@@ -91,6 +91,15 @@ class Mapeo(unittest.TestCase):
         self.assertEqual(cv.fila_a_registro(fila(**{"Sin TACC": "con opciones (inferido)"}))["dato_inferido"], "t")
         self.assertEqual(cv.fila_a_registro(fila(**{"Sin TACC": "sí"}))["dato_inferido"], "f")
 
+    def test_nombres_de_paginas_de_error_no_son_locales(self):
+        # «404 Not Found» llegó a la base desde una carga web fallida y Foody lo recomendó a una persona celíaca
+        for basura in ("404 Not Found", "403 Forbidden", "Error 500", "Not Found", "Sin nombre", "null", ""):
+            self.assertTrue(cv.nombre_basura(basura), basura)
+            self.assertIsNone(cv.fila_a_registro(fila(Nombre=basura)), basura)
+        for real in ("La Prueba", "Testa Pizza", "Null Bar", "Error de Cálculo Bar", "Café 404"):
+            self.assertFalse(cv.nombre_basura(real), real)
+        self.assertFalse(cg.fila_argentina({"nombre": "404 Not Found", "provincia": "CABA", "latitud": "", "longitud": ""}))
+
     def test_zonas_reconocibles_no_incluye_genericas_ni_pocas(self):
         regs = [{"barrio": "Palermo", "ciudad": "Palermo"}] * 3 + [{"barrio": "Olivos", "ciudad": "Olivos (Vicente López)"}] * 3 \
                + [{"barrio": "Centro", "ciudad": "Centro"}] * 5 + [{"barrio": "Rara", "ciudad": "Rara"}]

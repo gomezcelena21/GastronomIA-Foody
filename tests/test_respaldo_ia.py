@@ -101,6 +101,9 @@ class CadenaDelChat(unittest.TestCase):
     def setUp(self):
         r.reiniciar()
         self.servicio = ch.ChatService(db=None, gemini_api_key="")
+        # gemini_api_key="" no alcanza: GeminiService cae a la clave del entorno, y si otra prueba importó main.py
+        # (que carga backend/.env) estas pruebas llamaban a Gemini DE VERDAD (gastando cuota y fallando).
+        self.servicio.gemini.api_key = ""
         self.servicio._guardar_turno = mock.Mock()
         self.servicio._sin_ia = mock.Mock(return_value="MODO SIN IA")
         self.servicio._execute_tool = mock.Mock(return_value={"restaurants": [{"id": 7, "name": "Lo de Ana"}]})
