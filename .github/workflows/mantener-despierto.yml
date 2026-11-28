@@ -1,0 +1,33 @@
+# Mantiene despierto el backend gratuito de Render: si nadie lo visita en 15 minutos se duerme y la primera
+# persona espera 20-60 s (medido: 22,7 s el 28/11/2026). Visita /ping, que responde sin tocar la base de datos.
+#
+# - No usa acciones de terceros ni tiene permisos sobre el repositorio (solo hace un pedido HTTP).
+# - GitHub puede demorar las ejecuciones programadas varios minutos, así que es un buen complemento pero no una
+#   garantía: si querés cero esperas, sumá un monitor externo (UptimeRobot, cron-job.org) a la misma URL.
+# - GitHub desactiva los workflows programados de un repo público tras 60 días sin actividad; se reactivan con
+#   un clic en la pestaña Actions o con cualquier commit.
+# - Render gratis da 750 h/mes por cuenta: un solo servicio despierto todo el mes usa ~720 h.
+name: Mantener despierto el backend
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mantener-despierto
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      URL: https://gastronomia-api.onrender.com/ping
+    steps:
+      - name: Visitar /ping
+        run: |
+          curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 10 \
+               --user-agent "GastronomIA-mantener-despierto" "$URL"
