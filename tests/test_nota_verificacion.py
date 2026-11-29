@@ -129,9 +129,11 @@ class EnElOrquestador(unittest.TestCase):
 
     def test_la_respuesta_sin_ia_no_se_toca(self):
         # El modo sin IA ya trae su propia advertencia (construir_respuesta_segura): no se duplica.
+        # Lo único que cambia es el formato de los teléfonos (los dígitos no).
         sin_ia = d.construir_respuesta_segura(LOCALES, params={"requiere_sin_tacc": True})
         texto = orquestar(ServicioFalso(sin_ia, LOCALES, de_ia=False, sin_tacc=True))
-        self.assertEqual(texto, sin_ia)
+        self.assertEqual(texto, d.formatear_telefonos(sin_ia, LOCALES))
+        self.assertNotIn(d.NOTA_NO_VERIFICADO, texto)
         self.assertEqual(veces(texto, CONTAMINACION), 1)
 
     def test_respuesta_bloqueada_usa_la_segura_con_una_sola_advertencia(self):

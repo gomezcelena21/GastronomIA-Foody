@@ -37,6 +37,7 @@ export default function Legal({ pagina }: { pagina: Pagina }) {
         <a href="/privacidad">Política de privacidad</a>
         <a href="/terminos">Términos y condiciones</a>
         <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>
+        <p className="legal-aviso">Proyecto académico independiente. No está afiliado ni respaldado por Google. Google, Google Maps y Gemini son marcas de Google LLC.</p>
       </footer>
     </div>
   )

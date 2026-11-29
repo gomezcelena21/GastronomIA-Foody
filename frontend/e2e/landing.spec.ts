@@ -36,3 +36,42 @@ test.describe('Landing y páginas legales', () => {
     await expect(page).toHaveTitle(/términos/i)
   })
 })
+
+const AVISO = 'Proyecto académico independiente. No está afiliado ni respaldado por Google. Google, Google Maps y Gemini son marcas de Google LLC.'
+
+test.describe('Portada: Foody, preguntas de ejemplo y aviso', () => {
+  for (const ancho of [390, 830, 1366]) {
+    test(`a ${ancho} px: sin barra horizontal, Foody chico y las tarjetas de «Qué es» parejas`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 900 })
+      await page.goto('/')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho)
+      // Foody más chico que antes (en 1366 medía ~540 px de alto; en celular, ~470)
+      const foody = await page.locator('.lp-foody').boundingBox()
+      expect(foody!.height).toBeLessThanOrEqual(ancho >= 1200 ? 420 : 260)
+      // «¿Qué es GastronomIA?»: las tres tarjetas en una fila (o una debajo de otra en celular), ninguna suelta
+      const tops = await page.locator('#que-es .lp-tarjeta').evaluateAll(t => t.map(e => Math.round(e.getBoundingClientRect().top)))
+      expect(tops).toHaveLength(3)
+      if (ancho > 600) expect(new Set(tops).size).toBe(1)
+      else expect(new Set(tops).size).toBe(3)
+    })
+  }
+
+  test('las preguntas de ejemplo abren el chat con la pregunta escrita', async ({ page }) => {
+    await page.route('**/api/**', route => route.fulfill({ json: {} }))
+    await page.route('https://accounts.google.com/**', route => route.abort())
+    await page.goto('/')
+    const preguntas = page.getByRole('group', { name: 'Preguntas de ejemplo para Foody' }).getByRole('button')
+    await expect(preguntas).toHaveCount(4)
+    await preguntas.filter({ hasText: 'Parrillas en Mendoza' }).click()
+    await expect(page).toHaveURL(/\/chat$/)
+    await page.getByRole('button', { name: 'Continuar sin registrarme' }).click({ timeout: 20_000 })
+    await expect(page.getByPlaceholder('Escribí tu mensaje…')).toHaveValue('Parrillas en Mendoza')
+  })
+
+  test('el aviso de independencia está en el pie de la portada y de las páginas legales', async ({ page }) => {
+    for (const ruta of ['/', '/privacidad', '/terminos']) {
+      await page.goto(ruta)
+      await expect(page.locator('footer').getByText(AVISO)).toBeVisible()
+    }
+  })
+})

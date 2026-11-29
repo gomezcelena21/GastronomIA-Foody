@@ -409,6 +409,85 @@ def corregir_datos_inventados(texto: Any, resultados: Optional[list]) -> Any:
     return _fuera_de_nombres(texto, cambiar)
 
 
+# ------------------------------------- rubros con tilde en el texto de la IA
+# La base guarda los rubros sin tilde («panaderia») y la IA a veces los copia así. Fuera de los nombres
+# de locales, de links y de mails, se escriben bien.
+_RE_RUBRO_SIN_TILDE = re.compile(
+    r"(?<![\w./@#-])(panaderia|pizzeria|heladeria|pasteleria|sandwicheria|cerveceria|rotiseria|vineria|confiteria|"
+    r"cafeteria|comida_rapida|comida_casera)(s?)(?![\w/@-]|\.\w)", re.IGNORECASE)
+_CON_TILDE = {"panaderia": "panadería", "pizzeria": "pizzería", "heladeria": "heladería", "pasteleria": "pastelería",
+              "sandwicheria": "sandwichería", "cerveceria": "cervecería", "rotiseria": "rotisería",
+              "vineria": "vinería", "confiteria": "confitería", "cafeteria": "cafetería",
+              "comida_rapida": "comida rápida", "comida_casera": "comida casera"}
+
+
+def corregir_tildes_rubros(texto: Any) -> Any:
+    """«panaderia» -> «panadería», «Pizzerias» -> «Pizzerías», «comida_rapida» -> «comida rápida»."""
+    if not isinstance(texto, str) or not texto:
+        return texto
+
+    def cambiar(m: "re.Match") -> str:
+        return _como_el_original(m.group(1), _CON_TILDE[m.group(1).lower()]) + m.group(2)
+    return _fuera_de_nombres(texto, lambda p: _RE_RUBRO_SIN_TILDE.sub(cambiar, p))
+
+
+# ------------------------------------- teléfonos con formato parejo
+# La base trae cada teléfono escrito a su manera («+54 351 535 3910», «0351 555‑0202», «(0351) 555.0203»).
+# Al mostrarlos se escriben igual: grupos separados por espacio y los últimos 4 dígitos con guion
+# («+54 351 535-3910», «0351 555-0202»). Solo cambian los separadores, NUNCA los dígitos, y solo se tocan
+# números que están en los resultados (así no se confunden precios, horarios ni fechas).
+_MISMO_LARGO = str.maketrans({k: (v if v else " ") for k, v in (
+    (ord(c), r) for c, r in (("‐", "-"), ("‑", "-"), ("‒", "-"), ("–", "-"), ("—", "-"),
+                             ("―", "-"), ("−", "-"), ("﹘", "-"), ("﹣", "-"), ("－", "-"),
+                             (" ", " "), (" ", " "), (" ", " "), (" ", " "), (" ", " "),
+                             ("　", " "), ("​", ""), ("⁠", ""), ("﻿", "")))})
+
+
+def _telefono_parejo(token: str) -> str:
+    grupos = re.findall(r"\d+", token)
+    if len(grupos) < 2:
+        return token                               # un solo bloque de dígitos: no se sabe dónde cortar
+    if len(grupos[-1]) == 4:
+        cuerpo = " ".join(grupos[:-2] + [grupos[-2] + "-" + grupos[-1]])
+    else:
+        cuerpo = " ".join(grupos)
+    return ("+" if token.lstrip("( ").startswith("+") else "") + cuerpo
+
+
+def formatear_telefonos(texto: Any, resultados: Optional[list]) -> Any:
+    """Teléfonos de los resultados con un formato parejo dentro del texto. Los dígitos no cambian."""
+    if not isinstance(texto, str) or not texto or not resultados:
+        return texto
+    reales: List[str] = []
+    _recolectar(resultados, ("phone", "telefono"), reales)
+    completos = {n for t in reales for n in numeros_de_telefono(t)}
+    if not completos:
+        return texto
+    sufijos = {n[-8:] for n in completos}
+
+    def cambiar(parte: str) -> str:
+        deteccion = parte.translate(_MISMO_LARGO)              # mismo largo: las posiciones coinciden
+        fechas = [m.span() for m in _FECHA_O_DECIMAL.finditer(deteccion)]
+        salida, fin = [], 0
+        for m in _TEL_RE.finditer(deteccion):
+            ini, hasta = m.span()
+            digitos = re.sub(r"\D", "", m.group(0))
+            if (len(digitos) < 8 or len(digitos) > _LARGO_MAXIMO_TELEFONO
+                    or any(a < hasta and ini < b for a, b in fechas)
+                    or not _son_telefonos_reales(digitos, sufijos, completos)):
+                continue
+            if ini > 0 and parte[ini - 1] == "(" and ")" in m.group(0):
+                ini -= 1                                       # «(0351) 555-0202»: el paréntesis también
+            original = parte[ini:hasta]
+            nuevo = _telefono_parejo(deteccion[ini:hasta])
+            if re.sub(r"\D", "", nuevo) != re.sub(r"\D", "", original.translate(_GUIONES_Y_ESPACIOS)):
+                continue                                       # por las dudas: nunca cambiar un dígito
+            salida.append(parte[fin:ini] + nuevo)
+            fin = hasta
+        return "".join(salida) + parte[fin:]
+    return _fuera_de_nombres(texto, cambiar)
+
+
 # ------------------------------------------- validación de la respuesta de IA
 
 _NEGACION = re.compile(r"\b(no|ni|sin|nunca|tampoco|puedo|podemos|pude)\b")
@@ -584,14 +663,50 @@ def validar_respuesta_ia(texto: Any, resultados: Optional[list]) -> Tuple[bool, 
 
 _TILDES_COCINA = {
     "pizzeria": "pizzería", "pasteleria": "pastelería", "panaderia": "panadería", "heladeria": "heladería",
-    "sandwicheria": "sandwichería", "cafe": "café", "asiatica": "asiática",
+    "sandwicheria": "sandwichería", "cafe": "café", "asiatica": "asiática", "cerveceria": "cervecería",
+    "rotiseria": "rotisería", "vineria": "vinería", "confiteria": "confitería", "arabe": "árabe",
+    "comida_rapida": "comida rápida", "japonesa": "japonesa / sushi",
+}
+# La base repite el rubro en inglés («pizzeria;pizza», «cafe;coffee_shop»): se muestra una sola vez.
+_SINONIMOS_COCINA = {
+    "pizza": "pizzeria", "coffee_shop": "cafe", "ice_cream": "heladeria", "burger": "hamburguesa", "sushi": "japonesa",
+    "steak_house": "parrilla", "barbecue": "parrilla", "grill": "parrilla", "italian": "italiana",
+    "argentinian": "argentina", "fast_food": "comida_rapida", "sandwich": "sandwicheria", "empanada": "empanadas",
+    "chicken": "pollo", "bakery": "panaderia", "brewery": "cerveceria", "wine_bar": "vineria", "seafood": "mariscos",
 }
 
 
 def _nombre_cocina(c: Any) -> str:
     """Nombre de cocina para mostrar: sin guion bajo y con tilde cuando corresponde."""
     clave = normalizar(c).replace(" ", "_")
-    return _TILDES_COCINA.get(clave, str(c).replace("_", " "))
+    clave = _SINONIMOS_COCINA.get(clave, clave)
+    return _TILDES_COCINA.get(clave, clave.replace("_", " "))
+
+
+def cocinas_para_mostrar(cocinas: Any, maximo: int = 2) -> List[str]:
+    """['pizzeria', 'pizza', 'comida_rapida'] -> ['pizzería', 'comida rápida']: con tildes y sin repetir."""
+    salida: List[str] = []
+    for c in cocinas if isinstance(cocinas, (list, tuple)) else []:
+        nombre = _nombre_cocina(c)
+        if nombre and nombre not in salida:
+            salida.append(nombre)
+    return salida[:maximo]
+
+
+# Valores de relleno de la base cuando no se conoce la ubicación (~2.000 locales con ciudad «Sin confirmar»).
+_RE_SIN_LUGAR = re.compile(r"^(sin confirmar|sin datos?|desconocid[oa]|no informad[oa]|n/?a|-+)$")
+
+
+def lugar_real(valor: Any) -> str:
+    """El texto de barrio, ciudad o provincia, o '' si es un relleno como «Sin confirmar»."""
+    texto = str(valor).strip() if isinstance(valor, str) else ""
+    return "" if not texto or _RE_SIN_LUGAR.match(normalizar(texto)) else texto
+
+
+def zona_para_mostrar(r: dict) -> str:
+    """Barrio y ciudad sin repetir; si no hay, la provincia; si tampoco, «Zona no informada»."""
+    partes = list(dict.fromkeys(x for x in (lugar_real(r.get("neighborhood")), lugar_real(r.get("city"))) if x))
+    return ", ".join(partes) or lugar_real(r.get("province")) or "Zona no informada"
 
 
 def explicar_recomendacion(r: dict, params: Optional[dict]) -> Optional[str]:
@@ -625,8 +740,8 @@ def construir_respuesta_segura(resultados: Optional[list], maximo: int = 5, para
     lineas = ["Estas son las opciones que encontré en la base de datos:"]
     hay_dietas = False
     for i, r in enumerate(resultados[:maximo], 1):
-        zona = ", ".join(dict.fromkeys(x for x in (r.get("neighborhood"), r.get("city")) if x and x.strip()))
-        cocina = ", ".join(_nombre_cocina(c) for c in (r.get("cuisine_type") or [])[:2])
+        zona = zona_para_mostrar(r)
+        cocina = ", ".join(cocinas_para_mostrar(r.get("cuisine_type")))
         partes = [r.get("name") or "Local sin nombre"]
         if zona:
             partes.append(zona)
@@ -1284,11 +1399,24 @@ def compactar_para_ia(resultado: Any) -> Any:
     chico = dict(resultado)
     chico["restaurants"] = [
         {k: (dato_seguro_para_ia(v, _CAMPOS_TEXTO_IA[k]) if k in _CAMPOS_TEXTO_IA else v)
-         for k, v in r.items() if k not in _CAMPOS_IA_OMITIDOS and v not in (None, [], {})}
+         for k, v in _para_mostrar_a_la_ia(r).items() if k not in _CAMPOS_IA_OMITIDOS and v not in (None, [], {})}
         if isinstance(r, dict) else r
         for r in resultado["restaurants"]
     ]
     return chico
+
+
+def _para_mostrar_a_la_ia(r: dict) -> dict:
+    """La IA copia lo que recibe: rubros con tilde y sin repetir («panadería», no «panaderia;bakery») y
+    sin «Sin confirmar» como ciudad (si falta, va la provincia, que de otro modo no recibe)."""
+    r = dict(r)
+    if isinstance(r.get("cuisine_type"), (list, tuple)):
+        r["cuisine_type"] = cocinas_para_mostrar(r["cuisine_type"], maximo=3)
+    if "neighborhood" in r and not lugar_real(r.get("neighborhood")):
+        r["neighborhood"] = None
+    if "city" in r and not lugar_real(r.get("city")):
+        r["city"] = lugar_real(r.get("province")) or None
+    return r
 
 
 # --------------------------------------------------------------------------
