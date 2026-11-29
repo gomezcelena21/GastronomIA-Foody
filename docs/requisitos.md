@@ -1,7 +1,7 @@
 # GastronomIA — Requisitos
 
 ## 1. Objetivo
-Permitir que una persona busque, filtre y elija establecimientos gastronómicos de toda la Argentina con lenguaje natural, con foco en restricciones alimentarias (sin TACC, vegetariano, vegano), a partir de una base consolidada de fuentes públicas (Overture Maps, OpenStreetMap, BA Data, Google Places y guías comunitarias; 71.343 registros). La IA interpreta y redacta; **nunca es la fuente de los datos**.
+Permitir que una persona busque, filtre y elija establecimientos gastronómicos de toda la Argentina con lenguaje natural, con foco en restricciones alimentarias (sin TACC, vegetariano, vegano), a partir de una base consolidada de fuentes públicas (Overture Maps, OpenStreetMap, BA Data, Google Places y una guía comunitaria; 88.890 registros). La IA interpreta y redacta; **nunca es la fuente de los datos**.
 
 ## 2. Requisitos funcionales
 Derivan de las 16 historias de usuario (`docs/historias-usuario/historias_de_usuario.md`). El estado real de cada una lo calcula la auditoría automática (`AUDITORIA.bat`).
