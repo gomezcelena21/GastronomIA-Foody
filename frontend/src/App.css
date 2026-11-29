@@ -158,6 +158,15 @@ button.btn{background:#fff;cursor:pointer;font-family:inherit}
 .shell{grid-template-columns:minmax(0,1fr)}
 @media(min-width:901px){.shell{grid-template-columns:230px minmax(0,1fr)}}
 @media(max-width:900px){aside{min-width:0}}
+/* Tablet / ventana angosta (641-900px): el menú de arriba entra entero, sin barra horizontal.
+   Ícono arriba y texto abajo, como en el celular; las pestañas se reparten el ancho que deja el logo. */
+@media(min-width:641px) and (max-width:900px){
+  aside{overflow:hidden;align-items:center;gap:2px}
+  aside .logo{flex:none;padding:6px 10px}
+  aside button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:8px 4px;border-radius:12px;
+    font-size:12.5px;line-height:1.15;text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  aside button span{width:auto;font-size:18px;line-height:1}
+}
 @media(max-width:640px){
   /* Las pestañas pasan a una barra fija abajo, como en las apps. */
   .shell{grid-template-rows:minmax(0,1fr) auto}
