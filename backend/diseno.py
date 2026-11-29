@@ -314,6 +314,47 @@ def agregar_nota_verificacion(texto: str, sin_tacc: bool) -> str:
     return (cuerpo + "\n\n" + nota) if cuerpo else nota
 
 
+# ------------------------------------- redacción: «opciones con opciones» (respuestas con IA)
+# Aunque el prompt lo pide (PR #28), Gemini a veces escribe «Encontré algunas opciones con opciones sin
+# TACC». Se corrige por código a «algunos lugares con opciones sin TACC». Los nombres de locales
+# («entre comillas angulares» o **en negrita**) nunca se tocan.
+_RE_NOMBRE_LOCAL = re.compile(r"(«[^»\n]*»|\*\*[^*\n]+\*\*)")
+_RE_OPCIONES_CON_OPCIONES = re.compile(
+    r"\b(?:(algunas|varias|estas|esas|unas|las|muchas|pocas|otras|una|la|esta|esa|otra|alguna|\d+)\s+)?"
+    r"(opci[oó]n(es)?)(\s+con\s+opci[oó]n(?:es)?\b)",
+    re.IGNORECASE)
+_ARTICULO_MASCULINO = {"algunas": "algunos", "varias": "varios", "estas": "estos", "esas": "esos", "unas": "unos",
+                       "las": "los", "muchas": "muchos", "pocas": "pocos", "otras": "otros", "una": "un",
+                       "la": "el", "esta": "este", "esa": "ese", "otra": "otro", "alguna": "algún"}
+
+
+def _como_el_original(original: str, nuevo: str) -> str:
+    """Copia las mayúsculas de la palabra reemplazada: «Algunas» -> «Algunos», «OPCIONES» -> «LUGARES»."""
+    if len(original) > 1 and original.isupper():
+        return nuevo.upper()
+    return nuevo[:1].upper() + nuevo[1:] if original[:1].isupper() else nuevo
+
+
+def _cambiar_opciones(m: "re.Match") -> str:
+    articulo, palabra, plural, resto = m.group(1), m.group(2), m.group(3), m.group(4)
+    sustantivo = _como_el_original(palabra, "lugares" if plural else "lugar")
+    if not articulo:
+        return sustantivo + resto
+    nuevo_art = articulo if articulo.isdigit() else _como_el_original(articulo, _ARTICULO_MASCULINO[articulo.lower()])
+    espacio = m.group(0)[len(articulo):m.start(2) - m.start(0)]
+    return nuevo_art + espacio + sustantivo + resto
+
+
+def corregir_redaccion_ia(texto: Any) -> Any:
+    """«algunas opciones con opciones sin TACC» -> «algunos lugares con opciones sin TACC», fuera de los
+    nombres de locales. Lo demás queda igual."""
+    if not isinstance(texto, str) or "opci" not in texto.lower():
+        return texto
+    partes = _RE_NOMBRE_LOCAL.split(texto)
+    # split con un grupo: las posiciones impares son los nombres, que quedan tal cual
+    return "".join(p if i % 2 else _RE_OPCIONES_CON_OPCIONES.sub(_cambiar_opciones, p) for i, p in enumerate(partes))
+
+
 # ------------------------------------------- validación de la respuesta de IA
 
 _NEGACION = re.compile(r"\b(no|ni|sin|nunca|tampoco|puedo|podemos|pude)\b")

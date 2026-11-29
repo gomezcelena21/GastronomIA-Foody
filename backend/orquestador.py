@@ -172,6 +172,10 @@ class OrquestadorBackend:
         solicitud = self.preparar_solicitud_ia(consulta, id_usuario)
         texto = self.servicio.send_message(solicitud, session_id)
         resultados = list(getattr(self.servicio, "last_restaurants", []) or [])
+        if getattr(self.servicio, "respuesta_de_ia", False):
+            # «algunas opciones con opciones sin TACC» -> «algunos lugares con opciones sin TACC» (Gemini y
+            # respaldo). No depende de que la IA siga la instrucción; los nombres de locales no se tocan.
+            texto = diseno.corregir_redaccion_ia(texto)
 
         ok, problemas = self.validar_respuesta_ia(texto, resultados)
         if not ok:
