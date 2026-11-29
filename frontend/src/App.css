@@ -16,6 +16,12 @@ button{cursor:pointer}
 
 /* login */
 .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+/* El ingreso es un <main> y la regla general de main (pensada para el chat) le fijaba el alto de la ventana y lo
+   ponía en columna: en ventanas bajas la tarjeta se achicaba, el contenido centrado se salía por arriba (la cabeza
+   de Foody cortada, sin scroll) y la franja de colores pisaba el texto. Ahora la tarjeta mide lo que su contenido
+   y se centra con márgenes automáticos: si no entra, empieza arriba y la página se desplaza. */
+main.login{height:auto;min-height:100vh;min-height:100dvh;overflow:visible;flex-direction:column;align-items:center;justify-content:flex-start}
+main.login>.scene{flex:none;margin-block:auto}
 .scene{width:min(100%,900px);min-height:min(760px,92vh);border:1px solid var(--linea);border-radius:30px;background:#fff;box-shadow:0 12px 34px rgba(66,133,244,.09);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
 .scene:after{content:"";position:absolute;left:-8%;right:-8%;bottom:-30px;height:76px;border-radius:50% 50% 0 0;background:linear-gradient(90deg,rgba(66,133,244,.42),rgba(52,168,83,.36),rgba(251,188,5,.42),rgba(234,67,53,.40))}
 .typed{font-size:clamp(36px,7vw,68px);font-weight:800;letter-spacing:-.055em;display:flex;align-items:center}

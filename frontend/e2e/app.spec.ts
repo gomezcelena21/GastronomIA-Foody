@@ -411,3 +411,47 @@ test.describe('Ingreso', () => {
     })
   }
 })
+
+test.describe('Ingreso en ventanas bajas', () => {
+  // Botón de Google simulado con el alto del real (44 px): sin él, el contenido medía menos que en producción.
+  const botonGoogle = (page: Page) => page.addInitScript(() => {
+    (window as unknown as { google: unknown }).google = { accounts: { id: {
+      initialize: () => {},
+      renderButton: (el: HTMLElement) => {
+        const b = document.createElement('div')
+        b.textContent = 'Continuar con Google'
+        b.style.cssText = 'width:280px;height:44px;border:1px solid #dadce0;border-radius:22px'
+        el.appendChild(b)
+      },
+    } } }
+  })
+  for (const [ancho, alto] of [[894, 521], [390, 667]]) {
+    test(`a ${ancho}x${alto}: Foody entero, se puede desplazar y la franja no pisa el texto`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto })
+      await apiBasica(page)
+      await botonGoogle(page)
+      await page.goto('/chat')
+      await page.getByRole('button', { name: 'Continuar sin registrarme' }).waitFor({ timeout: 20_000 })
+      await expect(page.locator('.gwrap')).toContainText('Continuar con Google')
+      await page.waitForTimeout(500)                 // fin de la animación del tamaño de Foody
+      const m = await page.evaluate(() => {
+        const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+        return { scene: r('.scene'), auth: r('.auth'), img: r('.auth img'), texto: r('.opts small'),
+                 alto: document.documentElement.scrollHeight }
+      })
+      // Nada queda fuera de la tarjeta (antes la cabeza de Foody se cortaba arriba)
+      expect(m.img.top).toBeGreaterThanOrEqual(m.scene.top)
+      expect(m.auth.top).toBeGreaterThanOrEqual(m.scene.top - 1)
+      expect(m.auth.bottom).toBeLessThanOrEqual(m.scene.bottom + 1)
+      expect(m.scene.top).toBeGreaterThanOrEqual(0)
+      // Lo que no entra en la ventana se alcanza desplazando la página
+      expect(m.alto).toBeGreaterThanOrEqual(Math.ceil(m.scene.bottom))
+      // La franja ocupa los últimos ~46 px de la tarjeta: el texto termina antes
+      expect(m.texto.bottom).toBeLessThanOrEqual(m.scene.bottom - 46)
+      // Y al bajar, el último botón y el texto se ven
+      await page.locator('.opts small').scrollIntoViewIfNeeded()
+      await expect(page.locator('.opts small')).toBeInViewport()
+      await expect(page.getByRole('button', { name: 'Continuar sin registrarme' })).toBeInViewport()
+    })
+  }
+})
