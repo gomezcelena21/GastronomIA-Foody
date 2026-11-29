@@ -251,6 +251,69 @@ def advertencia_alimentaria(features: Optional[dict]) -> Optional[str]:
     return ADVERTENCIA_INFERIDA
 
 
+# ------------------------------------- nota única de verificación (respuestas con IA)
+# La agrega el código al final de cada respuesta de la IA que muestra locales: así aparece una sola vez,
+# como párrafo aparte, y no depende de que el modelo se acuerde. Con sin TACC incluye siempre la
+# advertencia de contaminación cruzada.
+NOTA_NO_VERIFICADO = "Los datos de estos lugares no están verificados con cada local."
+NOTA_VERIFICACION = NOTA_NO_VERIFICADO + " Confirmá horarios, dirección y opciones con el local antes de ir."
+NOTA_VERIFICACION_SIN_TACC = NOTA_NO_VERIFICADO + " " + ADVERTENCIA_ALIMENTARIA
+
+# Frases sueltas que la IA a veces repite en cada local. Se comparan sobre el texto normalizado.
+_RE_NOTA_REPETIDA = re.compile(
+    r"no (?:esta|estan|fue|fueron|han sido|ha sido) verificad"
+    r"|\b(?:sin verificar|no verificad[oa]s?)\b"
+    r"|contaminacion cruzada"
+    r"|\bconfirma(?:r|lo|las|los)? (?:\w+ ){0,6}con el (?:local|establecimiento|lugar)"
+)
+# Lo que es propio de UN local no se toca: nombres, números, o que le falta un dato puntual.
+_RE_DATO_DEL_LOCAL = re.compile(r"«|\d|\bsin dato\b|\bno (?:tiene|figura|tenemos|hay)\b|dato confirmado")
+_RE_PARENTESIS_NOTA = re.compile(
+    r"\s*\((?:dato |datos |informacion |info )?(?:no verificad[oa]s?|sin verificar)[^()]{0,80}\)")
+
+
+def _plano(texto: str) -> str:
+    """Minúsculas y sin tildes, carácter por carácter: el largo no cambia (sirve para ubicar recortes)."""
+    return "".join(unicodedata.normalize("NFD", c)[0] for c in texto).lower()
+
+
+def _sin_parentesis_de_nota(linea: str) -> str:
+    """Saca «(no verificado)», «(dato sin verificar)», etc. de una línea, conservando el resto tal cual."""
+    norm = _plano(linea)
+    if len(norm) != len(linea):              # por las dudas: si cambió el largo no se recorta nada
+        return linea
+    partes, fin = [], 0
+    for m in _RE_PARENTESIS_NOTA.finditer(norm):
+        partes.append(linea[fin:m.start()])
+        fin = m.end()
+    return "".join(partes) + linea[fin:]
+
+
+def quitar_notas_repetidas(texto: str) -> str:
+    """Quita de la respuesta de la IA las notas genéricas de verificación o contaminación cruzada
+    (la nota única va al final). Conserva todo lo que es propio de un local."""
+    lineas = []
+    for linea in texto.splitlines():
+        linea = _sin_parentesis_de_nota(linea)
+        frases = re.split(r"(?<=[.!?])\s+", linea.strip())
+        quedan = [f for f in frases
+                  if not (_RE_NOTA_REPETIDA.search(normalizar(f)) and not _RE_DATO_DEL_LOCAL.search(normalizar(f)))]
+        if len(quedan) == len(frases):
+            lineas.append(linea.rstrip())
+        elif any(f.strip() for f in quedan):
+            sangria = linea[:len(linea) - len(linea.lstrip())]
+            lineas.append(sangria + " ".join(quedan))
+    salida = "\n".join(lineas)
+    return re.sub(r"\n{3,}", "\n\n", salida).strip()
+
+
+def agregar_nota_verificacion(texto: str, sin_tacc: bool) -> str:
+    """Respuesta de la IA + nota única al final, como párrafo aparte."""
+    nota = NOTA_VERIFICACION_SIN_TACC if sin_tacc else NOTA_VERIFICACION
+    cuerpo = quitar_notas_repetidas(texto)
+    return (cuerpo + "\n\n" + nota) if cuerpo else nota
+
+
 # ------------------------------------------- validación de la respuesta de IA
 
 _NEGACION = re.compile(r"\b(no|ni|sin|nunca|tampoco|puedo|podemos|pude)\b")
@@ -1030,7 +1093,9 @@ def armar_respuesta_sin_ia(texto: Any, buscar, aviso: str = AVISO_SIN_IA,
 
 
 # Campos que la IA no necesita para redactar (ahorra tokens en cada pedido)
-_CAMPOS_IA_OMITIDOS = ("latitude", "longitude", "province", "category", "source_type", "fetched_date", "data_date")
+# confidence_level tampoco: todos los datos son «sin verificar» y la nota única la agrega el código
+_CAMPOS_IA_OMITIDOS = ("latitude", "longitude", "province", "category", "source_type", "fetched_date", "data_date",
+                       "confidence_level")
 
 # --------------------------------------------------------------------------
 # Inyección de instrucciones por los datos: el nombre, la dirección o el barrio de un comercio
