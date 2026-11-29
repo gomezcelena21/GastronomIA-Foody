@@ -299,10 +299,11 @@ def quitar_notas_repetidas(texto: str) -> str:
         quedan = [f for f in frases
                   if not (_RE_NOTA_REPETIDA.search(normalizar(f)) and not _RE_DATO_DEL_LOCAL.search(normalizar(f)))]
         if len(quedan) == len(frases):
-            lineas.append(linea.rstrip())
+            lineas.append(linea)        # tal cual: los dos espacios finales son un salto de línea en Markdown
         elif any(f.strip() for f in quedan):
             sangria = linea[:len(linea) - len(linea.lstrip())]
-            lineas.append(sangria + " ".join(quedan))
+            final = linea[len(linea.rstrip()):]
+            lineas.append(sangria + " ".join(quedan) + final)
     salida = "\n".join(lineas)
     return re.sub(r"\n{3,}", "\n\n", salida).strip()
 
@@ -312,6 +313,100 @@ def agregar_nota_verificacion(texto: str, sin_tacc: bool) -> str:
     nota = NOTA_VERIFICACION_SIN_TACC if sin_tacc else NOTA_VERIFICACION
     cuerpo = quitar_notas_repetidas(texto)
     return (cuerpo + "\n\n" + nota) if cuerpo else nota
+
+
+# ------------------------------------- redacción: «opciones con opciones» (respuestas con IA)
+# Aunque el prompt lo pide (PR #28), Gemini a veces escribe «Encontré algunas opciones con opciones sin
+# TACC». Se corrige por código a «algunos lugares con opciones sin TACC». Los nombres de locales
+# («entre comillas angulares» o **en negrita**) nunca se tocan.
+_RE_NOMBRE_LOCAL = re.compile(r"(«[^»\n]*»|\*\*[^*\n]+\*\*)")
+_RE_OPCIONES_CON_OPCIONES = re.compile(
+    r"\b(?:(algunas|varias|estas|esas|unas|las|muchas|pocas|otras|una|la|esta|esa|otra|alguna|\d+)\s+)?"
+    r"(opci[oó]n(es)?)(\s+con\s+opci[oó]n(?:es)?\b)",
+    re.IGNORECASE)
+_ARTICULO_MASCULINO = {"algunas": "algunos", "varias": "varios", "estas": "estos", "esas": "esos", "unas": "unos",
+                       "las": "los", "muchas": "muchos", "pocas": "pocos", "otras": "otros", "una": "un",
+                       "la": "el", "esta": "este", "esa": "ese", "otra": "otro", "alguna": "algún"}
+
+
+def _como_el_original(original: str, nuevo: str) -> str:
+    """Copia las mayúsculas de la palabra reemplazada: «Algunas» -> «Algunos», «OPCIONES» -> «LUGARES»."""
+    if len(original) > 1 and original.isupper():
+        return nuevo.upper()
+    return nuevo[:1].upper() + nuevo[1:] if original[:1].isupper() else nuevo
+
+
+def _cambiar_opciones(m: "re.Match") -> str:
+    articulo, palabra, plural, resto = m.group(1), m.group(2), m.group(3), m.group(4)
+    sustantivo = _como_el_original(palabra, "lugares" if plural else "lugar")
+    if not articulo:
+        return sustantivo + resto
+    nuevo_art = articulo if articulo.isdigit() else _como_el_original(articulo, _ARTICULO_MASCULINO[articulo.lower()])
+    espacio = m.group(0)[len(articulo):m.start(2) - m.start(0)]
+    return nuevo_art + espacio + sustantivo + resto
+
+
+def corregir_redaccion_ia(texto: Any) -> Any:
+    """«algunas opciones con opciones sin TACC» -> «algunos lugares con opciones sin TACC», fuera de los
+    nombres de locales. Lo demás queda igual."""
+    if not isinstance(texto, str) or "opci" not in texto.lower():
+        return texto
+    return _fuera_de_nombres(texto, lambda p: _RE_OPCIONES_CON_OPCIONES.sub(_cambiar_opciones, p))
+
+
+def _fuera_de_nombres(texto: str, cambiar) -> str:
+    """Aplica `cambiar` al texto salvo a los nombres de locales («...» o **...**), que quedan tal cual."""
+    partes = _RE_NOMBRE_LOCAL.split(texto)
+    # split con un grupo: las posiciones impares son los nombres
+    return "".join(p if i % 2 else cambiar(p) for i, p in enumerate(partes))
+
+
+# ------------------------------------- datos que la IA agrega sin tenerlos (respuestas con IA)
+# Probando el respaldo (29/11) escribió «Tiene opciones sin TACC (según el comercio)» con datos que no eran
+# del comercio, y «Fuente: ... (actualizado al momento de la consulta)», que tampoco es cierto: la IA no
+# recibe fechas en la búsqueda. Se corrige por código; el prompt también lo pide (regla 24).
+_RE_SEGUN_EL_COMERCIO = re.compile(
+    r"\b(?:seg[uú]n (?:lo (?:que )?(?:inform[oó]|declar[oó]|carg[oó]) )?(?:el|lo que dice el) (?:propio )?comercio"
+    r"|(?:lo|los) carg[oó] el (?:propio )?comercio)\b", re.IGNORECASE)
+_ACTUALIZADO = (r"(?:actualizad[oa]s?|vigentes?)\s+"
+                r"(?:al momento de (?:la|tu|esta) consulta|en tiempo real|hoy|al d[ií]a de hoy|recientemente)")
+_RE_ACTUALIZADO_INVENTADO = (
+    # «Fuente: X (actualizado al momento de la consulta).»
+    re.compile(r"[ \t]*\((?:datos |informaci[oó]n )?" + _ACTUALIZADO + r"[^()\n]{0,40}\)", re.IGNORECASE),
+    # «Fuente: X, actualizado en tiempo real.»
+    re.compile(r",[ \t]*(?:datos |informaci[oó]n )?" + _ACTUALIZADO + r"[^.!?\n«»]{0,40}(?=[.!?\n]|$)", re.IGNORECASE),
+    # «Los datos están actualizados al momento de la consulta.» (oración entera, sin nombres ni números):
+    # si ocupa toda la línea se va con su salto de línea; si no, solo la oración.
+    re.compile(r"^[ \t]*[^.!?\n«»\d]*\b" + _ACTUALIZADO + r"[^.!?\n«»\d]*[.!?][ \t]*(?:\n|\Z)",
+               re.IGNORECASE | re.MULTILINE),
+    re.compile(r"(?:^|(?<=[.!?][ \t]))[^.!?\n«»\d]*\b" + _ACTUALIZADO + r"[^.!?\n«»\d]*[.!?][ \t]*",
+               re.IGNORECASE | re.MULTILINE),
+)
+
+
+def _hay_datos_del_comercio(resultados: Optional[list]) -> bool:
+    for r in resultados or []:
+        if not isinstance(r, dict):
+            continue
+        if r.get("source_type") == "registro_comercio" or "registro de comercios" in normalizar(r.get("source_name")):
+            return True
+    return False
+
+
+def corregir_datos_inventados(texto: Any, resultados: Optional[list]) -> Any:
+    """Saca lo que la IA agrega sin tenerlo: «según el comercio» cuando ningún resultado lo cargó un comercio
+    (pasa a «según la fuente») y «actualizado al momento de la consulta / en tiempo real / hoy»."""
+    if not isinstance(texto, str) or not texto:
+        return texto
+    del_comercio = _hay_datos_del_comercio(resultados)
+
+    def cambiar(parte: str) -> str:
+        if not del_comercio:
+            parte = _RE_SEGUN_EL_COMERCIO.sub(lambda m: _como_el_original(m.group(0), "según la fuente"), parte)
+        for patron in _RE_ACTUALIZADO_INVENTADO:
+            parte = patron.sub("", parte)
+        return parte
+    return _fuera_de_nombres(texto, cambiar)
 
 
 # ------------------------------------------- validación de la respuesta de IA
@@ -357,7 +452,7 @@ def _url_base(u: str) -> str:
     return u.rstrip("/")
 
 
-_SEPARA_TELEFONOS = re.compile(r"[;,/|]|\s+(?:y|o)\s+", re.I)
+_SEPARA_TELEFONOS = re.compile(r"[;:,/|]|\s+(?:y|o)\s+", re.I)
 
 
 def numeros_de_telefono(campo: Any) -> List[str]:
@@ -381,6 +476,41 @@ def numeros_de_telefono(campo: Any) -> List[str]:
             # «4567-8901 / 8902»: la segunda línea solo cambia los últimos dígitos de la anterior
             numeros.append(anterior[:-len(digitos)] + digitos)
     return numeros
+
+
+_GUIONES_Y_ESPACIOS = str.maketrans({
+    "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "―": "-", "−": "-",
+    "﹘": "-", "﹣": "-", "－": "-",
+    " ": " ", " ": " ", " ": " ", " ": " ", " ": " ", "　": " ",
+    "​": "", "⁠": "", "﻿": "",            # invisibles: no deben partir un número
+})
+_LARGO_MAXIMO_TELEFONO = 13      # +54 9 11 4567 8901 / 011 15 4567 8901
+
+
+def _son_telefonos_reales(digitos: str, sufijos: set, completos: set) -> bool:
+    """Un número del texto de la IA figura en la base (últimos 8 dígitos, o el número completo).
+
+    Si tiene más dígitos de los que entran en un teléfono, son varios números pegados («4567-8901 -
+    4567-8902»): cada uno tiene que figurar. Antes solo se miraba el último, y un número inventado
+    delante de uno real pasaba sin control. Los números de la base con más de 13 dígitos (hay datos
+    mal cargados, como «+35202804601209») valen tal cual figuran."""
+    if digitos in completos:
+        return True
+    if len(digitos) <= _LARGO_MAXIMO_TELEFONO:
+        return digitos[-8:] in sufijos
+
+    def tramo_real(tramo: str) -> bool:
+        return tramo in completos or (8 <= len(tramo) <= _LARGO_MAXIMO_TELEFONO and tramo[-8:] in sufijos)
+
+    n = len(digitos)
+    largo_max = max([_LARGO_MAXIMO_TELEFONO] + [len(c) for c in completos])
+    se_puede = [True] + [False] * n          # se_puede[i]: digitos[:i] se parte en números reales
+    for i in range(8, n + 1):
+        for j in range(max(0, i - largo_max), i - 7):
+            if se_puede[j] and tramo_real(digitos[j:i]):
+                se_puede[i] = True
+                break
+    return se_puede[n]
 
 
 def validar_respuesta_ia(texto: Any, resultados: Optional[list]) -> Tuple[bool, List[str]]:
@@ -415,11 +545,14 @@ def validar_respuesta_ia(texto: Any, resultados: Optional[list]) -> Tuple[bool, 
     _recolectar(resultados, ("phone", "telefono"), reales_tel)
     _recolectar(resultados, ("website", "web", "url", "source_url"), reales_web)
     _recolectar(resultados, ("email",), reales_mail)
-    sufijos = {n[-8:] for t in reales_tel for n in numeros_de_telefono(t)}
-    sin_fechas = _FECHA_O_DECIMAL.sub(" ", texto)   # fechas, horas, precios y coordenadas no son teléfonos
+    completos = {n for t in reales_tel for n in numeros_de_telefono(t)}
+    sufijos = {n[-8:] for n in completos}
+    # Guiones y espacios «tipográficos» (‑ – — − y espacio fino o duro) se pasan a los comunes: si no, un
+    # número escrito «0351 555‑0202» se cortaba en pedazos de menos de 8 dígitos y no se controlaba.
+    sin_fechas = _FECHA_O_DECIMAL.sub(" ", texto.translate(_GUIONES_Y_ESPACIOS))   # fechas, horas, precios...
     for m in _TEL_RE.finditer(sin_fechas):
         digitos = re.sub(r"\D", "", m.group(0))
-        if len(digitos) >= 8 and digitos[-8:] not in sufijos:
+        if len(digitos) >= 8 and not _son_telefonos_reales(digitos, sufijos, completos):
             problemas.append("teléfono que no figura en la base: %s" % m.group(0).strip())
     bases_web = {_url_base(u) for u in reales_web}
     for m in _URL_RE.finditer(texto):
