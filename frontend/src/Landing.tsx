@@ -74,10 +74,10 @@ export default function Landing() {
           <span className="lp-subraya" aria-hidden="true"><i /><i /><i /></span>
           <p>Los datos de la base actual de GastronomIA.</p>
         </div>
-        <article className="lp-tarjeta"><h3>71.343</h3><p>Lugares en la base</p></article>
+        <article className="lp-tarjeta"><h3>88.890</h3><p>Lugares en la base</p></article>
         <article className="lp-tarjeta"><h3>Todo el país</h3><p>Cobertura geográfica: las 23 provincias y la Ciudad de Buenos Aires.</p></article>
         <article className="lp-tarjeta"><h3>3</h3><p>Restricciones: sin TACC, vegetariano y vegano.</p></article>
-        <article className="lp-tarjeta"><h3>3</h3><p>Fuentes abiertas: OpenStreetMap, BA Data y Overture Maps.</p></article>
+        <article className="lp-tarjeta"><h3>5</h3><p>Fuentes: tres abiertas (Overture Maps, OpenStreetMap y BA Data), Google Places y una guía kosher.</p></article>
       </section>
 
       <section className="lp-hacer lp-tres lp-arriba" id="que-es">
@@ -201,19 +201,19 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="lp-hacer" id="fuentes">
+      <section className="lp-hacer lp-arriba lp-cuatro" id="fuentes">
         <div className="lp-hacer-t">
           <h2>Fuentes de información y limitaciones</h2>
           <span className="lp-subraya" aria-hidden="true"><i /><i /><i /></span>
-          <p>Los establecimientos provienen de fuentes abiertas y los datos pueden cambiar.</p>
+          <p>Los establecimientos provienen sobre todo de fuentes abiertas y los datos pueden cambiar. Además hay 301 lugares identificados con Google Places y 8 de una guía kosher.</p>
         </div>
         <article className="lp-tarjeta">
           <h3>OpenStreetMap</h3>
-          <p>5.431 registros de establecimientos. © OpenStreetMap contributors, licencia ODbL.</p>
+          <p>20.571 registros de establecimientos. © OpenStreetMap contributors, licencia ODbL.</p>
         </article>
         <article className="lp-tarjeta">
           <h3>Overture Maps</h3>
-          <p>62.880 lugares de comida y bebida. Datos de Overture Maps Foundation, licencia CDLA-Permissive-2.0. Sin verificar con el local.</p>
+          <p>65.289 lugares de comida y bebida. Datos de Overture Maps Foundation, licencia CDLA-Permissive-2.0. Sin verificar con el local.</p>
         </article>
         <article className="lp-tarjeta">
           <h3>BA Data</h3>

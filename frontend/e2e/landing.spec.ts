@@ -5,7 +5,7 @@ test.describe('Landing y páginas legales', () => {
     await page.goto('/')
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('gastronomía')
-    await expect(page.getByText('71.343').first()).toBeVisible()
+    await expect(page.getByText('88.890').first()).toBeVisible()
     await expect(page.getByText('Todo el país').first()).toBeVisible()
     await expect(page.getByText(/© OpenStreetMap contributors/)).toBeVisible()
     await expect(page.getByText(/CC-BY-2.5-AR/)).toBeVisible()
@@ -53,6 +53,10 @@ test.describe('Portada: Foody, preguntas de ejemplo y aviso', () => {
       expect(tops).toHaveLength(3)
       if (ancho > 600) expect(new Set(tops).size).toBe(1)
       else expect(new Set(tops).size).toBe(3)
+      // «Fuentes»: cuatro tarjetas en filas completas (4, 2×2 o 1 por fila), ninguna suelta
+      const fuentes = await page.locator('#fuentes .lp-tarjeta').evaluateAll(t => t.map(e => Math.round(e.getBoundingClientRect().top)))
+      expect(fuentes).toHaveLength(4)
+      expect(new Set(fuentes).size).toBe(ancho > 980 ? 1 : ancho > 600 ? 2 : 4)
     })
   }
 

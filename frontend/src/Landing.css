@@ -227,3 +227,8 @@ body { background: #fff; color-scheme: light; }
 
 /* ---------- Aviso de independencia (pie) ---------- */
 .lp-pie-in p.lp-aviso { flex: 1 0 100%; min-width: 0; text-align: center; font-size: .82rem; color: var(--suave); margin-top: -6px; }
+
+/* «Fuentes de información y limitaciones»: título arriba y las cuatro tarjetas parejas (4, 2×2 o 1 por fila). */
+.lp-cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 980px) { .lp-cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .lp-cuatro { grid-template-columns: minmax(0, 1fr); } }
