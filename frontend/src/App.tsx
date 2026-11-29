@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import bot from './assets/foody.webp'
+import foodyRecorte from './assets/foody-recorte.webp'   // fondo transparente: sin el cuadrado gris en el ingreso
 import './App.css'
 import { API, GOOGLE_CLIENT_ID, authHeaders, cerrarSesion, entrarComoInvitado, getRol, getToken, getUser, guardarRol, guardarSesion, sesionVigente, type Rol, type Sesion } from './auth'
 import PanelComercio from './PanelComercio'
 import Premium from './Premium'
 import Admin from './Admin'
+import { iconoRubro, textoRubro } from './rubros'
 
-interface Place { id: number; name: string; zone: string; cuisine: string[]; lat?: number; lon?: number; rating?: number; reviews?: number; hours?: string; price?: number; src?: string; tacc?: boolean; veg?: boolean; vegan?: boolean }
+interface Place { id: number; name: string; zone: string; prov?: string; category?: string; cuisine: string[]; lat?: number; lon?: number; rating?: number; reviews?: number; hours?: string; price?: number; src?: string; tacc?: boolean; veg?: boolean; vegan?: boolean }
 interface Msg { role: 'user' | 'bot'; text: string; places?: Place[] }
 interface Prof { name: string; email: string; bio: string; cuisines: string[]; tacc: boolean; veg: boolean; vegan: boolean; province: string }
 type Tab = 'chat' | 'explorar' | 'lugares' | 'favoritos' | 'perfil' | 'premium'
@@ -25,7 +27,6 @@ const consultaInicial = (): string => { try { return sessionStorage.getItem('foo
 
 const DEF: Prof = { name: '', email: '', bio: '', cuisines: [], tacc: false, veg: false, vegan: false, province: 'Buenos Aires' }
 const CUIS: [string, string][] = [['Todas', ''], ['Italiana', 'italiana'], ['Pizza', 'pizzeria'], ['Hamburguesas', 'hamburguesa'], ['Sushi', 'japonesa'], ['Asiática', 'asiatica'], ['Parrilla', 'parrilla'], ['Café', 'cafe'], ['Comida rápida', 'comida_rapida']]
-const EMO: Record<string, string> = { pizzeria: '🍕', hamburguesa: '🍔', japonesa: '🍣', cafe: '☕', parrilla: '🥩', italiana: '🍝', asiatica: '🥢', china: '🥡', mexicana: '🌮', comida_rapida: '🍟', peruana: '🐟', sandwicheria: '🥪' }
 // Los mensajes se ven con «white-space: pre-line» (App.css): cada salto de línea es un renglón. Un salto con
 // dos espacios antes («  \n») en Markdown ya es un <br>, y con pre-line quedaría doble: se pasa a uno simple.
 const saltosSimples = (t: string) => t.replace(/[ \t]{2,}\n/g, '\n')
@@ -36,10 +37,13 @@ const SUG = ['Restaurantes en Palermo', 'Opciones sin TACC en Córdoba', 'Parril
 // Une barrio y ciudad sin repetir: «Córdoba, Córdoba» -> «Córdoba»; «Lanús Oeste» + «Lanús Oeste (Lanús)» ->
 // «Lanús Oeste (Lanús)». Compara sin tildes ni mayúsculas.
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+// Valores de relleno que trae la base cuando no se conoce la ubicación (hay ~2.000 «Sin confirmar»): no se muestran.
+const SIN_LUGAR = /^(sin confirmar|sin dato|sin datos|desconocid[oa]|no informad[oa]|n\/?a|-+)$/
+const lugarReal = (s: string | null | undefined) => { const t = (s || '').trim(); return t && !SIN_LUGAR.test(sinTildes(t)) ? t : '' }
 const unirLugar = (...partes: (string | null | undefined)[]): string => {
   const out: string[] = []
   for (const p of partes) {
-    const t = (p || '').trim()
+    const t = lugarReal(p)
     if (!t) continue
     const n = sinTildes(t)
     const i = out.findIndex(o => { const m = sinTildes(o); return m === n || m.startsWith(n + ' (') || n.startsWith(m + ' (') })
@@ -53,14 +57,21 @@ const unirLugar = (...partes: (string | null | undefined)[]): string => {
 const norm = (r: any): Place => {
   const f = r.features || r
   return {
-    id: r.restaurant_id, name: r.name, zone: unirLugar(r.neighborhood, r.city),
-    cuisine: r.cuisine_type || [], lat: r.latitude ?? undefined, lon: r.longitude ?? undefined,
+    id: r.restaurant_id, name: r.name, zone: unirLugar(r.neighborhood, r.city), prov: lugarReal(r.province) || undefined,
+    category: r.category ?? undefined, cuisine: r.cuisine_type || [], lat: r.latitude ?? undefined, lon: r.longitude ?? undefined,
     rating: r.rating ?? undefined, reviews: r.review_count ?? undefined, hours: r.opening_hours ?? undefined,
     price: r.price_range ?? undefined, src: r.source_name ?? r.source?.name ?? undefined, tacc: f.has_gluten_free_options, veg: f.has_vegetarian_options, vegan: f.has_vegan_options,
   }
 }
-const label = (c: string) => c.replace(/_/g, ' ')
-const emo = (p: Place) => EMO[p.cuisine.find(c => EMO[c]) || ''] || '🍽️'
+const emo = (p: Place) => iconoRubro(p.cuisine, p.name, p.category)
+const rubro = (p: Place) => textoRubro(p.cuisine, p.category)
+// Barrio y ciudad; si la base no los tiene, la provincia; si tampoco, se dice que no está informada.
+const lugar = (p: Place) => p.zone || p.prov || 'Zona no informada'
+// Etiquetas alimentarias: solo las que figuran en la fuente (mismo ícono que los filtros).
+function Etiquetas({ tacc, veg, vegan }: { tacc?: boolean; veg?: boolean; vegan?: boolean }) {
+  if (!tacc && !veg && !vegan) return null
+  return <div className="tags">{tacc && <i>🌾 Sin TACC</i>}{veg && <i>🥗 Vegetariano</i>}{vegan && <i>🌱 Vegano</i>}</div>
+}
 const grad = (id: number) => `linear-gradient(135deg,hsl(${(id * 47) % 360} 85% 90%),hsl(${(id * 47 + 60) % 360} 85% 80%))`
 
 function useLS<T>(k: string, init: T): [T, (v: T) => void] {
@@ -129,7 +140,7 @@ function Login({ onEnter }: { onEnter: (u?: Sesion) => void }) {
         {stage === 0 && <div className="typed">{word.slice(0, Math.min(n, 9))}<span className="ia">{word.slice(9, n)}</span><i className="caret" /></div>}
         {stage >= 1 && (
           <div className="auth">
-            <img className="bot" src={bot} alt="Foody" style={{ width: stage === 1 ? 230 : 150 }} />
+            <img className="login-foody" src={foodyRecorte} alt="Foody" style={{ width: stage === 1 ? 190 : 124 }} />
             <h1>Hola, soy <b>Foody</b>,</h1>
             <p>tu asistente de gastronomía.</p>
             {stage === 2 && (
@@ -147,7 +158,7 @@ function Login({ onEnter }: { onEnter: (u?: Sesion) => void }) {
 }
 
 function Card({ p, fav, saved, onFav, onSave, onFicha, route }: { p: Place; fav: boolean; saved: boolean; onFav: () => void; onSave: () => void; onFicha?: () => void; route?: boolean }) {
-  const q = p.lat && p.lon ? `${p.lat},${p.lon}` : encodeURIComponent(`${p.name} ${p.zone}`)
+  const q = p.lat && p.lon ? `${p.lat},${p.lon}` : encodeURIComponent(`${p.name} ${p.zone || p.prov || ''}`.trim())
   const url = `https://www.google.com/maps/${route ? 'dir/?api=1&destination=' : 'search/?api=1&query='}${q}`
   return (
     <div className="card">
@@ -157,13 +168,13 @@ function Card({ p, fav, saved, onFav, onSave, onFicha, route }: { p: Place; fav:
         <button className={'ico sv' + (saved ? ' on' : '')} title="Guardar en Mis lugares" onClick={onSave}>{saved ? '✓' : '+'}</button>
       </div>
       <h4>{p.name}</h4>
-      <p className="m">📍 {p.zone || 'Argentina'}</p>
-      {p.cuisine.length > 0 && <p className="m">🍴 {p.cuisine.slice(0, 2).map(label).join(' · ')}</p>}
+      <p className="m">📍 {lugar(p)}</p>
+      <p className="m">🍴 {rubro(p)}</p>
       {p.rating && <p className="m">⭐ {p.rating}{p.reviews ? ` (${p.reviews} reseñas)` : ''}</p>}
       {p.hours && <p className="m ok">🕒 {p.hours}</p>}
       {p.price && <p className="m">{'$'.repeat(p.price)}</p>}
       {p.src && <p className="m">Fuente: {p.src}</p>}
-      <div className="tags">{p.tacc && <i>Sin TACC</i>}{p.veg && <i>Vegetariano</i>}{p.vegan && <i>Vegano</i>}</div>
+      <Etiquetas tacc={p.tacc} veg={p.veg} vegan={p.vegan} />
       {onFicha && <button className="btn" onClick={onFicha}>Ver ficha ›</button>}
       <a className="btn" href={url} target="_blank" rel="noreferrer noopener">{route ? 'Crear ruta' : 'Ver en Maps'} ›</a>
     </div>
@@ -346,8 +357,8 @@ function Explore({ cp, prof, provs, q }: { cp: CP; prof: Prof; provs: string[]; 
           {items.map(p => (
             <div key={p.id} className={'li' + (sel?.id === p.id ? ' sel' : '')} onClick={() => setSel(p)}>
               <div className="th" style={{ background: grad(p.id) }}>{emo(p)}</div>
-              <div className="inf"><b>{p.name}</b><span>{p.cuisine.slice(0, 2).map(label).join(' · ') || 'Gastronomía'}</span><span>📍 {p.zone || 'Argentina'}</span>
-                <div className="tags">{p.tacc && <i>Sin TACC</i>}{p.veg && <i>Vegetariano</i>}{p.vegan && <i>Vegano</i>}</div></div>
+              <div className="inf"><b>{p.name}</b><span>{rubro(p)}</span><span>📍 {lugar(p)}</span>
+                <Etiquetas tacc={p.tacc} veg={p.veg} vegan={p.vegan} /></div>
               <div className="acts">
                 <button className="ico" onClick={e => { e.stopPropagation(); cp(p).onFav() }}>{cp(p).fav ? '♥' : '♡'}</button>
                 <button className="ico" onClick={e => { e.stopPropagation(); cp(p).onSave() }}>{cp(p).saved ? '✓' : '+'}</button>
@@ -391,7 +402,7 @@ function Profile({ prof, set, provs, out, cuenta, tieneComercio, esAdmin, onRol 
         <div className="panel">
           <h3>🍴 Mis preferencias alimentarias</h3>
           <p>Tipos de comida que más te gustan:</p>
-          <div className="pills">{CUIS.slice(1).map(([l, v]) => <button key={v} className={prof.cuisines.includes(v) ? 'on' : ''} onClick={() => tg(v)}>{EMO[v]} {l}</button>)}</div>
+          <div className="pills">{CUIS.slice(1).map(([l, v]) => <button key={v} className={prof.cuisines.includes(v) ? 'on' : ''} onClick={() => tg(v)}>{iconoRubro([v])} {l}</button>)}</div>
           <p>Restricciones (se aplican por defecto al explorar y en el chat):</p>
           <div className="pills">
             <button className={prof.tacc ? 'on' : ''} onClick={() => set({ ...prof, tacc: !prof.tacc })}>🌾 Sin TACC</button>
@@ -428,6 +439,19 @@ interface Detalle {
   source?: { name?: string; url?: string; reliability?: string; last_updated?: string } | null
 }
 const esWeb = (u?: string) => !!u && /^https?:\/\//i.test(u)
+// Mismo formato de teléfono que el chat (backend/diseno.formatear_telefonos): grupos con espacio y los últimos
+// 4 dígitos con guion. Solo cambian los separadores; el interno («x1», «int. 2») queda como está.
+const SEPARA_TEL = /\s*[;:/,|]\s*/
+const unTelefono = (t: string): string => {
+  const m = t.match(/^\s*(\(?\+?\d[\d\s().\-‐-―−  ]*\d)(.*)$/)
+  if (!m) return t.trim()
+  const grupos = m[1].match(/\d+/g) || []
+  if (grupos.length < 2) return t.trim()
+  const ult = grupos.length - 1
+  const cuerpo = grupos[ult].length === 4 ? [...grupos.slice(0, ult - 1), grupos[ult - 1] + '-' + grupos[ult]].join(' ') : grupos.join(' ')
+  return ((m[1].replace(/^\(/, '').startsWith('+') ? '+' : '') + cuerpo + m[2]).trim()
+}
+const telefonoParejo = (t: string) => t.split(SEPARA_TEL).filter(x => x.trim()).map(unTelefono).join(' / ')
 
 // Ficha del establecimiento: contacto, fuente, advertencia alimentaria y por qué se recomienda
 function Ficha({ p, prof, onClose }: { p: Place; prof: Prof; onClose: () => void }) {
@@ -453,11 +477,11 @@ function Ficha({ p, prof, onClose }: { p: Place; prof: Prof; onClose: () => void
       <div className="ficha" role="dialog" aria-modal="true" aria-label={`Ficha de ${p.name}`} onClick={e => e.stopPropagation()}>
         <button className="x" onClick={onClose} aria-label="Cerrar">✕</button>
         <h3>{p.name}</h3>
-        <p className="m">📍 {[d?.address, unirLugar(d?.neighborhood, d?.city)].filter(Boolean).join(', ') || p.zone}</p>
+        <p className="m">📍 {[d?.address, unirLugar(d?.neighborhood, d?.city)].filter(Boolean).join(', ') || lugar(p)}</p>
         {err && <p className="m">No pude cargar la ficha completa. Probá de nuevo en un momento.</p>}
         {!d && !err && <p className="m">Cargando…</p>}
         {d && <>
-          {d.phone && <p className="m">📞 {d.phone}</p>}
+          {d.phone && <p className="m">📞 {telefonoParejo(d.phone)}</p>}
           {d.opening_hours && <p className="m ok">🕒 {d.opening_hours}</p>}
           {d.rating && <p className="m">⭐ {d.rating}{d.price_range ? ` · ${'$'.repeat(d.price_range)}` : ''}</p>}
           <div className="tags">{f?.has_gluten_free_options && <i>Sin TACC</i>}{f?.has_vegetarian_options && <i>Vegetariano</i>}{f?.has_vegan_options && <i>Vegano</i>}{f?.has_lactose_free_options && <i>Sin lactosa</i>}{!(f?.has_gluten_free_options || f?.has_vegetarian_options || f?.has_vegan_options || f?.has_lactose_free_options) && <i>Sin datos</i>}</div>
@@ -465,7 +489,7 @@ function Ficha({ p, prof, onClose }: { p: Place; prof: Prof; onClose: () => void
           {d.advertencia_alimentaria && <div className="warn"><b>⚠ Información alimentaria</b><br />{d.advertencia_alimentaria}</div>}
           <p className="src">Fuente: {d.source?.name || 'sin dato'}{d.source?.reliability ? ` · confiabilidad ${d.source.reliability}` : ''}{(d.source?.last_updated || d.data_date) ? ` · actualizado ${d.source?.last_updated || d.data_date}` : ''}{esWeb(d.source?.url) && <> · <a href={d.source!.url} target="_blank" rel="noreferrer noopener">ver fuente</a></>}</p>
           <div className="acts">
-            {d.phone && <a className="btn" href={`tel:${d.phone.replace(/[^\d+]/g, '')}`}>📞 Contactar</a>}
+            {d.phone && <a className="btn" href={`tel:${(d.phone.split(SEPARA_TEL)[0].split(/[^\d\s().+\-‐-―−  ]/)[0]).replace(/[^\d+]/g, '')}`}>📞 Contactar</a>}
             {esWeb(d.website) && <a className="btn" href={d.website} target="_blank" rel="noreferrer noopener">🌐 Sitio web</a>}
           </div>
         </>}

@@ -8,6 +8,9 @@ const Colores = ({ texto }: { texto: string }) => (
   <>{texto.split('').map((c, i) => <span key={i} className={'lp-c-' + ORDEN[i % ORDEN.length]}>{c}</span>)}</>
 )
 
+// Preguntas de ejemplo: al tocarlas se abre el chat con la pregunta escrita (igual que el buscador).
+const PREGUNTAS = ['Opciones sin TACC en Córdoba', 'Parrillas en Mendoza', 'Café con opción vegana en Palermo', 'Pizzerías en Rosario']
+
 export default function Landing() {
   const [q, setQ] = useState('')
   const entrada = useRef<HTMLInputElement>(null)
@@ -51,6 +54,9 @@ export default function Landing() {
             <input ref={entrada} value={q} onChange={e => setQ(e.target.value)} placeholder="¿Qué estás buscando hoy?" maxLength={200} aria-label="¿Qué estás buscando hoy?" />
             <button type="submit" aria-label="Buscar con Foody"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
           </form>
+          <div className="lp-preguntas" role="group" aria-label="Preguntas de ejemplo para Foody">
+            {PREGUNTAS.map(p => <button type="button" key={p} onClick={() => ir('chat', p)}>{p}</button>)}
+          </div>
         </div>
         <div className="lp-visual">
           <span className="lp-disco" aria-hidden="true" />
@@ -74,7 +80,7 @@ export default function Landing() {
         <article className="lp-tarjeta"><h3>3</h3><p>Fuentes abiertas: OpenStreetMap, BA Data y Overture Maps.</p></article>
       </section>
 
-      <section className="lp-hacer" id="que-es">
+      <section className="lp-hacer lp-tres lp-arriba" id="que-es">
         <div className="lp-hacer-t">
           <h2>¿Qué es GastronomIA?</h2>
           <span className="lp-subraya" aria-hidden="true"><i /><i /><i /></span>
@@ -94,7 +100,7 @@ export default function Landing() {
         </article>
       </section>
 
-      <section className="lp-hacer" id="sobre">
+      <section className="lp-hacer lp-tres" id="sobre">
         <div className="lp-hacer-t">
           <h2>¿Qué podés hacer?</h2>
           <span className="lp-subraya" aria-hidden="true"><i /><i /><i /></span>
@@ -154,7 +160,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="lp-hacer" id="premium">
+      <section className="lp-hacer lp-tres" id="premium">
         <div className="lp-hacer-t">
           <h2>Servicios para usuarios y comercios</h2>
           <span className="lp-subraya" aria-hidden="true"><i /><i /><i /></span>
@@ -256,6 +262,7 @@ export default function Landing() {
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer noopener">© OpenStreetMap</a>
             <a href="https://overturemaps.org" target="_blank" rel="noreferrer noopener">Overture Maps Foundation</a>
           </nav>
+          <p className="lp-aviso">Proyecto académico independiente. No está afiliado ni respaldado por Google. Google, Google Maps y Gemini son marcas de Google LLC.</p>
         </div>
       </footer>
     </div>

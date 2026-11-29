@@ -178,6 +178,7 @@ class OrquestadorBackend:
             texto = diseno.corregir_redaccion_ia(texto)
             # «según el comercio» sin datos de un comercio y «actualizado al momento de la consulta»
             texto = diseno.corregir_datos_inventados(texto, resultados)
+            texto = diseno.corregir_tildes_rubros(texto)            # «panaderia» -> «panadería»
 
         ok, problemas = self.validar_respuesta_ia(texto, resultados)
         if not ok:
@@ -188,6 +189,8 @@ class OrquestadorBackend:
             sin_tacc = (bool(getattr(self.servicio, "pidio_sin_tacc", False))
                         or bool(diseno.interpretar_consulta_local(consulta).get("requiere_sin_tacc")))
             texto = diseno.agregar_nota_verificacion(texto, sin_tacc)
+        # Teléfonos con un formato parejo («+54 351 535-3910»), después de validar: solo cambian los separadores.
+        texto = diseno.formatear_telefonos(texto, resultados)
 
         id_conv = self._registrar(consulta, texto, resultados, session_id, id_usuario)
         log.warning("%s", linea_de_tiempos(time.monotonic() - inicio, getattr(self.servicio, "tiempos", None),

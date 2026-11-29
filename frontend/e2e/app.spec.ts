@@ -325,3 +325,89 @@ test.describe('Conversaciones', () => {
     await expect(page.getByRole('button', { name: 'Restaurantes en Palermo' })).toBeVisible()
   })
 })
+
+// ---------------------------------------------------------------- tarjetas, ingreso y ficha
+const LOCALES_UI = [
+  { restaurant_id: 11, name: 'Panificadora del Centro', city: 'Córdoba', province: 'Córdoba', cuisine_type: ['panaderia'], category: 'restaurant',
+    has_gluten_free_options: true, features: { has_gluten_free_options: true } },
+  { restaurant_id: 12, name: 'Café Martínez', city: 'Córdoba', province: 'Córdoba', cuisine_type: ['cafe', 'coffee_shop'], category: 'cafe',
+    has_vegetarian_options: true, features: { has_vegetarian_options: true } },
+  { restaurant_id: 13, name: 'Grido', city: 'Sin confirmar', province: 'Córdoba', cuisine_type: ['heladeria', 'ice_cream'], category: 'restaurant',
+    has_vegan_options: true, features: { has_vegan_options: true } },
+  { restaurant_id: 14, name: 'La Birra Bar', city: 'Sin confirmar', province: null, cuisine_type: [], category: 'bar', features: {} },
+]
+
+test.describe('Tarjetas y lista de Explorar', () => {
+  test('ícono y nombre del rubro, ubicación sin «Sin confirmar» y etiquetas alimentarias', async ({ page }) => {
+    await apiBasica(page)
+    await page.route('**/api/restaurants?**', route => route.fulfill({ json: { results: LOCALES_UI, total: 4 } }))
+    await page.route('**/api/chat', async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      await route.fulfill({ json: { response: 'Mirá estos lugares.', session_id: 's1', validada: true, id_conversacion: 1, restaurants: LOCALES_UI } })
+    })
+    await entrarComoInvitado(page)
+    await page.getByPlaceholder('Escribí tu mensaje…').fill('algo en Córdoba')
+    await page.getByPlaceholder('Escribí tu mensaje…').press('Enter')
+
+    const tarjeta = (n: string) => page.locator('.card').filter({ hasText: n })
+    const lista = (n: string) => page.locator('.li').filter({ hasText: n })
+    // Chat: tarjetas
+    await expect(tarjeta('Panificadora del Centro').locator('.pic span')).toHaveText('🥐')
+    await expect(tarjeta('Panificadora del Centro')).toContainText('Panadería')
+    await expect(tarjeta('Café Martínez')).toContainText('Café')
+    await expect(tarjeta('Café Martínez')).not.toContainText('coffee')
+    await expect(tarjeta('Grido').locator('.pic span')).toHaveText('🍦')
+    await expect(tarjeta('Grido')).toContainText('📍 Córdoba')
+    await expect(tarjeta('La Birra Bar').locator('.pic span')).toHaveText('🍸')
+    await expect(tarjeta('La Birra Bar')).toContainText('Zona no informada')
+    await expect(page.locator('.card')).not.toContainText(['Sin confirmar'])
+    await expect(tarjeta('Panificadora del Centro').locator('.tags')).toContainText('Sin TACC')
+    await expect(tarjeta('Café Martínez').locator('.tags')).toContainText('Vegetariano')
+    await expect(tarjeta('Grido').locator('.tags')).toContainText('Vegano')
+    await expect(tarjeta('La Birra Bar').locator('.tags')).toHaveCount(0)
+    // Explorar: lista
+    await page.locator('aside button', { hasText: 'Explorar' }).click()
+    await expect(lista('Panificadora del Centro').locator('.th')).toHaveText('🥐')
+    await expect(lista('Panificadora del Centro')).toContainText('Panadería')
+    await expect(lista('Grido')).toContainText('Heladería')
+    await expect(lista('Grido')).not.toContainText('Sin confirmar')
+    await expect(lista('La Birra Bar')).toContainText('Bar')
+    await expect(lista('La Birra Bar')).toContainText('Zona no informada')
+    await expect(lista('Grido').locator('.tags')).toContainText('Vegano')
+  })
+
+  test('la ficha muestra el teléfono con formato parejo y «Contactar» llama al primer número', async ({ page }) => {
+    await apiBasica(page)
+    await page.route('**/api/establecimientos/11', route => route.fulfill({ json: {
+      name: 'Panificadora del Centro', city: 'Córdoba', phone: '+54 351 535 3910 x1; 0351 555‑0202', features: {}, source: { name: 'Overture Maps Foundation' } } }))
+    await page.route('**/api/chat', async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      await route.fulfill({ json: { response: 'Mirá.', session_id: 's1', validada: true, id_conversacion: 1, restaurants: LOCALES_UI.slice(0, 1) } })
+    })
+    await entrarComoInvitado(page)
+    await page.getByPlaceholder('Escribí tu mensaje…').fill('panaderías en Córdoba')
+    await page.getByPlaceholder('Escribí tu mensaje…').press('Enter')
+    await page.locator('.card').first().getByRole('button', { name: /Ver ficha/ }).click()
+    const ficha = page.locator('.ficha')
+    await expect(ficha).toContainText('📞 +54 351 535-3910 x1 / 0351 555-0202')
+    await expect(ficha.getByRole('link', { name: /Contactar/ })).toHaveAttribute('href', 'tel:+543515353910')
+  })
+})
+
+test.describe('Ingreso', () => {
+  for (const ancho of [390, 830, 1366]) {
+    test(`a ${ancho} px: Foody sin fondo gris y la franja de colores no pisa el texto`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 })
+      await apiBasica(page)
+      await page.goto('/chat')
+      await page.getByRole('button', { name: 'Continuar sin registrarme' }).waitFor({ timeout: 20_000 })
+      const img = page.locator('.auth img')
+      await expect(img).toHaveAttribute('src', /foody-recorte/)
+      expect(await img.evaluate(e => getComputedStyle(e).mixBlendMode)).toBe('normal')
+      const texto = await page.locator('.opts small').boundingBox()
+      const escena = await page.locator('.scene').boundingBox()
+      // La franja ocupa los últimos ~46 px de la tarjeta: el texto termina antes.
+      expect(texto!.y + texto!.height).toBeLessThanOrEqual(escena!.y + escena!.height - 46)
+    })
+  }
+})
