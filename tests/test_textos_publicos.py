@@ -59,5 +59,28 @@ class NombreDeLaFuente(unittest.TestCase):
         self.assertIn("Google Places (solo identificación y restricciones)", src)
 
 
+
+class AdvertenciaComoParrafo(unittest.TestCase):
+    """En Markdown, una línea pegada a la lista se lee como parte del último ítem."""
+
+    def test_la_advertencia_va_separada_de_la_lista(self):
+        texto = d.construir_respuesta_segura([
+            {"name": "La Prueba", "city": "Córdoba", "features": {"has_gluten_free_options": True}},
+            {"name": "El Otro", "city": "Córdoba", "features": {"has_gluten_free_options": True}},
+        ], params={"requiere_sin_tacc": True, "ciudad": "Córdoba"})
+        self.assertIn("\n\n" + d.ADVERTENCIA_ALIMENTARIA, texto)
+        self.assertNotIn("\n\n\n", texto)
+        self.assertTrue(texto.endswith(d.ADVERTENCIA_ALIMENTARIA))
+
+    def test_en_la_respuesta_completa_sin_ia_tambien(self):
+        texto, _ = d.armar_respuesta_sin_ia("Opciones sin TACC en Córdoba", lambda p: {"restaurants": [
+            {"name": "La Esquina", "city": "Córdoba", "features": {"has_gluten_free_options": True}}]})
+        self.assertIn("\n\n" + d.ADVERTENCIA_ALIMENTARIA, texto)
+
+    def test_sin_datos_alimentarios_no_hay_advertencia(self):
+        texto = d.construir_respuesta_segura([{"name": "X", "city": "Córdoba"}])
+        self.assertNotIn(d.ADVERTENCIA_ALIMENTARIA, texto)
+
+
 if __name__ == "__main__":
     unittest.main()
