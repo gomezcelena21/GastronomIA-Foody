@@ -124,13 +124,18 @@ def conversar(mensaje: str, turnos: Optional[List[dict]],
             mensajes.append({"role": "user" if t.get("role") == "user" else "assistant", "content": str(texto)})
     mensajes.append({"role": "user", "content": mensaje})
 
-    for _ in range(MAX_VUELTAS):
+    inicio = time.monotonic()
+    for vuelta in range(1, MAX_VUELTAS + 1):
         respuesta = _pedir(c, mensajes)
         llamadas = respuesta.get("tool_calls") or []
         if not llamadas:
             texto = (respuesta.get("content") or "").strip()
             if not texto:
                 raise RespaldoNoDisponible("el respaldo no devolvió texto")
+            # Para verlo en los logs de Render (WARNING: es el nivel que se muestra). Sin datos del usuario:
+            # ni el mensaje, ni la respuesta, ni la sesión.
+            log.warning("Respondió el respaldo de IA (modelo %s, %d pedidos, %.1f s)",
+                        c["modelo"], vuelta, time.monotonic() - inicio)
             return texto
         mensajes.append({"role": "assistant", "content": respuesta.get("content") or "",
                          "tool_calls": llamadas})
