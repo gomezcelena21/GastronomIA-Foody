@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import threading
+import time
 from typing import Dict, List, Optional, Callable
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -69,6 +70,12 @@ def reiniciar_estado_compartido() -> None:
         _CUOTA = None
 
 
+def tiempos_vacios() -> Dict[str, float]:
+    """Segundos por etapa de un mensaje: Gemini (sin contar la espera por cuota), espera por cuota,
+    búsquedas en la base, respaldo (sin sus búsquedas) y modo sin IA (con sus búsquedas)."""
+    return {"gemini": 0.0, "pedidos_gemini": 0, "cuota": 0.0, "base": 0.0, "respaldo": 0.0, "sin_ia": 0.0}
+
+
 def _es_timeout(error: Exception) -> bool:
     texto = str(error).lower()
     return any(x in texto for x in ("timeout", "timed out", "deadline", "504", "no respondió", "no respondio"))
@@ -85,6 +92,9 @@ class ChatService:
         # El orquestador los usa para agregar UNA nota de verificación al final (no la escribe la IA).
         self.respuesta_de_ia = False
         self.pidio_sin_tacc = False
+        # Del último mensaje: cuánto tardó cada etapa y quién respondió (para el log de tiempos del orquestador).
+        self.tiempos = tiempos_vacios()
+        self.origen = ""
         self.cuota = _control_cuota()
 
     # ------------------------------------------------------------- sesiones
@@ -163,6 +173,7 @@ class ChatService:
         limite = timeout + espera_cuota + 3.0
         resultado: dict = {}
         error: dict = {}
+        esperas: List[float] = []
 
         def _llamada():
             try:
@@ -170,13 +181,19 @@ class ChatService:
                     self.cuota,
                     lambda: chat.send_message(contenido),
                     log.warning,
+                    esperas.append,
                 )
             except BaseException as exc:  # se re-lanza en el hilo principal
                 error["valor"] = exc
 
         hilo = threading.Thread(target=_llamada, name="gemini-pedido", daemon=True)
+        inicio = time.monotonic()
         hilo.start()
         hilo.join(limite)
+        espera = sum(esperas)
+        self.tiempos["cuota"] += espera
+        self.tiempos["gemini"] += max(0.0, time.monotonic() - inicio - espera)
+        self.tiempos["pedidos_gemini"] += 1
         if hilo.is_alive():
             raise TimeoutError("Gemini no respondió en %.0f segundos" % limite)
         if error:
@@ -203,6 +220,8 @@ class ChatService:
                     restaurantes.extend(r for r in resultado.get("restaurants", []) if r not in restaurantes)
                 return diseno.compactar_para_ia(resultado)
 
+            inicio = time.monotonic()
+            base_antes = self.tiempos["base"]
             try:
                 texto = respaldo_ia.conversar(message, turnos, ejecutar)
             except respaldo_ia.RespaldoNoDisponible as e:
@@ -210,6 +229,11 @@ class ChatService:
             else:
                 self.last_restaurants = restaurantes
                 self.respuesta_de_ia = True
+                self.origen = "respaldo"
+            finally:
+                # Las búsquedas que pidió el respaldo ya se cuentan en «base»: acá va solo el resto.
+                self.tiempos["respaldo"] += max(0.0, time.monotonic() - inicio - (self.tiempos["base"] - base_antes))
+            if self.origen == "respaldo":
                 if session_id:
                     try:
                         self._guardar_turno(session_id, message, texto)
@@ -237,8 +261,11 @@ class ChatService:
                 ya_avisado = bool(turnos) and turnos[-1].get("role") == "model" and diseno.es_respuesta_sin_ia(turnos[-1].get("text"))
             except Exception:  # noqa: BLE001 - el historial es un extra, nunca debe romper la respuesta
                 log.warning("No pude leer el historial para el modo sin IA", exc_info=True)
+        inicio = time.monotonic()
         texto, lista = diseno.armar_respuesta_sin_ia(message, self._search_restaurants, aviso,
                                                      historial=previos, ya_avisado=ya_avisado)
+        self.tiempos["sin_ia"] += time.monotonic() - inicio      # incluye sus búsquedas en la base
+        self.origen = "sin_ia"
         self.last_restaurants = lista
         if session_id:
             try:
@@ -248,8 +275,14 @@ class ChatService:
         return texto
 
     def _execute_tool(self, function_name: str, args: dict) -> dict:
-        """Execute a tool call against the database."""
+        """Ejecuta una herramienta pedida por la IA contra la base (y suma el tiempo a «base»)."""
+        inicio = time.monotonic()
+        try:
+            return self._ejecutar_herramienta(function_name, args)
+        finally:
+            self.tiempos["base"] += time.monotonic() - inicio
 
+    def _ejecutar_herramienta(self, function_name: str, args: dict) -> dict:
         if function_name == "buscar_restaurantes":
             return self._search_restaurants(args)
         elif function_name == "obtener_detalle_restaurante":
@@ -614,11 +647,14 @@ class ChatService:
         self.last_restaurants = []
         self.respuesta_de_ia = False
         self.pidio_sin_tacc = False
+        self.tiempos = tiempos_vacios()
+        self.origen = ""
 
         # HU-02: si pregunta por una garantía absoluta («100 %», «garantizado»,
         # «totalmente seguro»), se responde con el texto fijo y no se llama a
         # Gemini: no se gasta cuota y el modelo no puede prometer de más.
         if diseno.es_pregunta_garantia(message):
+            self.origen = "fija"
             with self._lock_sesion(session_id):
                 self._guardar_turno(session_id, message, diseno.RESPUESTA_GARANTIA)
             return diseno.RESPUESTA_GARANTIA
@@ -668,6 +704,7 @@ class ChatService:
                 # Get final text
                 final_text = response.text or ""
 
+                self.origen = "gemini"
                 if final_text:
                     self.respuesta_de_ia = True
                     self._guardar_turno(session_id, message, final_text)

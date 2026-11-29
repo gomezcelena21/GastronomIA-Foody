@@ -124,6 +124,36 @@ def _optimizar_base() -> None:
                 log.warning("No se pudo analizar la tabla %s", tabla)
 
 
+def _precalentar() -> None:
+    """Deja listo al arrancar lo que, si no, pagaría el primer mensaje del chat después de un deploy o de
+    despertar: una conexión a la base (y Neon despierto), el cliente de Gemini y la red neuronal de Foody.
+    Nada de esto gasta cuota de Gemini. Si algo falla, la API arranca igual y lo carga en el primer pedido."""
+    import time as _time
+    import gemini_service
+    import modelo_foody
+
+    tiempos = {}
+    ini = _time.perf_counter()
+    try:
+        with engine.connect() as conn:          # queda en el pool para el primer pedido
+            conn.exec_driver_sql("SELECT 1")
+        tiempos["base"] = _time.perf_counter() - ini
+    except Exception:
+        log.warning("Precalentar: no pude conectar con la base; se intenta en el primer pedido")
+    ini = _time.perf_counter()
+    try:
+        if gemini_service.GEMINI_API_KEY:
+            gemini_service._cliente_compartido(gemini_service.GEMINI_API_KEY)
+            gemini_service._config_compartida()
+            tiempos["Gemini"] = _time.perf_counter() - ini
+    except Exception:
+        log.warning("Precalentar: no pude preparar el cliente de Gemini; se intenta en el primer pedido")
+    ini = _time.perf_counter()
+    if modelo_foody.disponible():
+        tiempos["red de Foody"] = _time.perf_counter() - ini
+    log.warning("Precalentado al iniciar: %s", ", ".join("%s %.1f s" % kv for kv in tiempos.items()) or "nada")
+
+
 @asynccontextmanager
 async def _ciclo_vida(_app):
     try:
@@ -135,6 +165,11 @@ async def _ciclo_vida(_app):
         _almacen_cuotas._preparar()
     except Exception:
         log.exception("No se pudo preparar la persistencia de cupos; se usa memoria")
+    if os.getenv("PRECALENTAR_AL_INICIAR", "1") == "1":
+        try:
+            _precalentar()
+        except Exception:
+            log.exception("No se pudo precalentar al iniciar; la API sigue funcionando")
     yield
 
 

@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -29,6 +30,24 @@ from models_diseno import (
 )
 
 log = logging.getLogger("gastronomia")
+
+
+def linea_de_tiempos(total: float, tiempos: Optional[Dict[str, float]], origen: str, ok: bool, locales: int) -> str:
+    """Una línea por mensaje del chat para los logs de Render, SIN datos del usuario (ni mensaje, ni
+    respuesta, ni sesión): cuánto tardó cada etapa y quién respondió.
+    Ej.: «Chat 6.1 s: Gemini 3.2 s (2 pedidos), cuota 0.0 s, base 2.9 s, resto 0.0 s -> gemini, 8 locales»."""
+    t = tiempos or {}
+    partes = ["Gemini %.1f s (%d pedidos)" % (t.get("gemini", 0.0), t.get("pedidos_gemini", 0)),
+              "cuota %.1f s" % t.get("cuota", 0.0),
+              "base %.1f s" % t.get("base", 0.0)]
+    if t.get("respaldo"):
+        partes.append("respaldo %.1f s" % t["respaldo"])
+    if t.get("sin_ia"):
+        partes.append("sin IA %.1f s" % t["sin_ia"])
+    medido = sum(v for k, v in t.items() if k != "pedidos_gemini")
+    partes.append("resto %.1f s" % max(0.0, total - medido))
+    quien = (origen or "?") + ("" if ok else " (bloqueada: respuesta segura)")
+    return "Chat %.1f s: %s -> %s, %d locales" % (total, ", ".join(partes), quien, locales)
 
 
 class ComponenteIA:
@@ -149,6 +168,7 @@ class OrquestadorBackend:
             return {"response": diseno.MENSAJE_FUERA_DE_TEMA, "session_id": session_id,
                     "restaurants": [], "id_conversacion": None, "validada": True}
 
+        inicio = time.monotonic()
         solicitud = self.preparar_solicitud_ia(consulta, id_usuario)
         texto = self.servicio.send_message(solicitud, session_id)
         resultados = list(getattr(self.servicio, "last_restaurants", []) or [])
@@ -164,6 +184,8 @@ class OrquestadorBackend:
             texto = diseno.agregar_nota_verificacion(texto, sin_tacc)
 
         id_conv = self._registrar(consulta, texto, resultados, session_id, id_usuario)
+        log.warning("%s", linea_de_tiempos(time.monotonic() - inicio, getattr(self.servicio, "tiempos", None),
+                                           getattr(self.servicio, "origen", ""), ok, len(resultados)))
         return {"response": texto, "session_id": session_id, "restaurants": resultados,
                 "id_conversacion": id_conv, "validada": ok}
 

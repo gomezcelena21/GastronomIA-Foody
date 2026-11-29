@@ -101,11 +101,15 @@ def clasificar_error(mensaje: str) -> Tuple[str, Optional[float]]:
     return "rpm", espera
 
 
-def enviar_con_cuota(control: ControlCuota, enviar: Callable[[], object], registrar: Callable[[str], None] = lambda m: None):
+def enviar_con_cuota(control: ControlCuota, enviar: Callable[[], object], registrar: Callable[[str], None] = lambda m: None,
+                     al_esperar: Optional[Callable[[float], None]] = None):
     """Hace UN pedido a Gemini (`enviar()`) respetando la cuota: espera si el minuto está lleno y,
-    ante un 429, espera lo que Google indique y reintenta una vez. Si no se puede, lanza CuotaAgotada."""
+    ante un 429, espera lo que Google indique y reintenta una vez. Si no se puede, lanza CuotaAgotada.
+    `al_esperar(segundos)` se llama cada vez que hubo que esperar un lugar en la cuota (para medir)."""
     for intento in range(2):
-        control.reservar()                              # puede lanzar CuotaAgotada
+        esperado = control.reservar()                   # puede lanzar CuotaAgotada
+        if esperado and al_esperar:
+            al_esperar(esperado)
         try:
             return enviar()
         except CuotaAgotada:
