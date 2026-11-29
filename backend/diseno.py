@@ -294,6 +294,32 @@ def _url_base(u: str) -> str:
     return u.rstrip("/")
 
 
+_SEPARA_TELEFONOS = re.compile(r"[;,/|]|\s+(?:y|o)\s+", re.I)
+
+
+def numeros_de_telefono(campo: Any) -> List[str]:
+    """Dígitos de cada número de un campo de teléfono de la base (8 o más dígitos).
+
+    Un campo puede traer varios números («+54 11 4567-8901; +54 11 4567-8902», «4567-8901 / 8902») e
+    internos u opciones («+54 351 535 3910 x1», «4567 8901 int 9», «ext. 12»). El interno no es parte del
+    número: si se pegaran sus dígitos, el número real dejaría de coincidir con el que escribe la IA.
+    Solo devuelve números que están en el campo; nunca agrega otros."""
+    if not isinstance(campo, str):
+        return []
+    numeros: List[str] = []
+    anterior = ""
+    for parte in _SEPARA_TELEFONOS.split(campo):
+        parte = re.split(r"[^\W\d_]", parte, maxsplit=1)[0]   # desde la primera letra: x1, int, ext, opción...
+        digitos = re.sub(r"\D", "", parte)
+        if len(digitos) >= 8:
+            numeros.append(digitos)
+            anterior = digitos
+        elif 3 <= len(digitos) < len(anterior):
+            # «4567-8901 / 8902»: la segunda línea solo cambia los últimos dígitos de la anterior
+            numeros.append(anterior[:-len(digitos)] + digitos)
+    return numeros
+
+
 def validar_respuesta_ia(texto: Any, resultados: Optional[list]) -> Tuple[bool, List[str]]:
     """
     Revisa lo que escribió la IA contra los resultados reales de la BD.
@@ -326,7 +352,7 @@ def validar_respuesta_ia(texto: Any, resultados: Optional[list]) -> Tuple[bool, 
     _recolectar(resultados, ("phone", "telefono"), reales_tel)
     _recolectar(resultados, ("website", "web", "url", "source_url"), reales_web)
     _recolectar(resultados, ("email",), reales_mail)
-    sufijos = {re.sub(r"\D", "", t)[-8:] for t in reales_tel if len(re.sub(r"\D", "", t)) >= 8}
+    sufijos = {n[-8:] for t in reales_tel for n in numeros_de_telefono(t)}
     sin_fechas = _FECHA_O_DECIMAL.sub(" ", texto)   # fechas, horas, precios y coordenadas no son teléfonos
     for m in _TEL_RE.finditer(sin_fechas):
         digitos = re.sub(r"\D", "", m.group(0))
@@ -430,7 +456,8 @@ def construir_respuesta_segura(resultados: Optional[list], maximo: int = 5, para
             lineas.append("   (Sin dato confirmado de %s en la fuente; confirmá con el local.)" % dietas)
             hay_dietas = True
     if hay_dietas:
-        lineas.append(ADVERTENCIA_ALIMENTARIA)
+        # Línea en blanco antes: en Markdown, una línea pegada a la lista se lee como parte del último ítem.
+        lineas += ["", ADVERTENCIA_ALIMENTARIA]
     return "\n".join(lineas)
 
 

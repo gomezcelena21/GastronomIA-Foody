@@ -72,6 +72,32 @@ test.describe('Acceso y chat', () => {
   })
 })
 
+test.describe('Respuesta sin IA', () => {
+  test('la advertencia alimentaria se ve como párrafo aparte, no dentro del último ítem', async ({ page }) => {
+    const advertencia = 'La información disponible no garantiza la ausencia de contaminación cruzada. Confirmá con el local antes de ir.'
+    // Mismo formato que arma construir_respuesta_segura (backend/diseno.py).
+    const respuesta = 'Dale, mirá lo que encontré para lugares con opciones sin TACC en Córdoba:\n' +
+      '1. La Prueba · Nueva Córdoba, Córdoba · pizzería (Fuente: OpenStreetMap contributors)\n' +
+      '   Motivo: está en Nueva Córdoba y figura con opciones sin TACC en la fuente\n' +
+      '2. El Otro · Córdoba (Fuente: Google Places)\n' +
+      '   Motivo: está en Córdoba y figura con opciones sin TACC en la fuente\n\n' +
+      advertencia
+    await apiBasica(page)
+    await page.route('**/api/chat', async route => {
+      if (route.request().method() !== 'POST') return route.continue()
+      await route.fulfill({ json: { response: respuesta, session_id: 's1', validada: true, id_conversacion: 1, restaurants: [] } })
+    })
+    await entrarComoInvitado(page)
+    await page.getByPlaceholder('Escribí tu mensaje…').fill('Opciones sin TACC en Córdoba')
+    await page.getByPlaceholder('Escribí tu mensaje…').press('Enter')
+
+    const burbuja = page.locator('.bub').filter({ hasText: 'El Otro' })
+    await expect(burbuja.locator('li')).toHaveCount(2)
+    await expect(burbuja.locator('li').last()).not.toContainText('contaminación cruzada')
+    await expect(burbuja.locator('ol + p')).toHaveText(advertencia)
+  })
+})
+
 test.describe('Menú superior', () => {
   for (const ancho of [641, 700, 830, 900]) {
     test(`a ${ancho} px entran todas las pestañas, sin barra horizontal`, async ({ page }) => {
