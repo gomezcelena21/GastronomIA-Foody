@@ -108,7 +108,7 @@ def _optimizar_base() -> None:
     """Crea los índices que faltan y actualiza las estadísticas del planificador.
 
     Sin ANALYZE, PostgreSQL no sabe cuántas filas hay y puede elegir planes malos.
-    Es barato (71.343 filas) y evita que el ETL deje la base 'sin datos' para el planner."""
+    Es barato (88.890 filas) y evita que el ETL deje la base 'sin datos' para el planner."""
     if os.getenv("OPTIMIZAR_AL_INICIAR", "1") != "1":
         return
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:

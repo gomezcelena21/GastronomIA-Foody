@@ -1,6 +1,6 @@
 # GastronomIA
 
-Asistente conversacional para buscar, filtrar y elegir establecimientos gastronómicos de toda la Argentina (71.343 lugares de la base unificada), con foco en restricciones alimentarias (sin TACC, vegetariano, vegano). La IA (Gemini) **interpreta y redacta**, pero la fuente de verdad es la base de datos: el backend valida la respuesta antes de mostrarla.
+Asistente conversacional para buscar, filtrar y elegir establecimientos gastronómicos de toda la Argentina (88.890 lugares de la base unificada), con foco en restricciones alimentarias (sin TACC, vegetariano, vegano). La IA (Gemini) **interpreta y redacta**, pero la fuente de verdad es la base de datos: el backend valida la respuesta antes de mostrarla.
 
 Proyecto sin fines de lucro: cualquiera puede usarlo gratis, con límites diarios, y no hay ningún plan de pago. Los comercios de todo el país pueden registrarse con Google y sumar su local al catálogo (un administrador los aprueba).
 
@@ -17,7 +17,7 @@ Correspondencia completa entre el PDF y el código: `docs/diseno_sistema_seccion
 Frontend: React 19, Vite, TypeScript | Backend: Python, FastAPI, SQLAlchemy | IA: Gemini (SDK oficial `google-genai`) | DB: PostgreSQL + PostGIS | ETL/análisis: Python.
 
 ## Instalación (Windows)
-1. Instalá Python 3.10+, Node.js y PostgreSQL con PostGIS. Si todavía no tenés la base cargada, creá una base vacía, definí `DATABASE_URL` y corré `python scripts\cargar_base_nube.py`: aplica `database/schema.sql` e carga los 71.343 lugares de `data/dataset_unificado_ARGENTINA.csv` (con provincia, región, partido y zona) en bloques (pide confirmación y no borra nada si la base ya tiene datos).
+1. Instalá Python 3.10+, Node.js y PostgreSQL con PostGIS. Si todavía no tenés la base cargada, creá una base vacía, definí `DATABASE_URL` y corré `python scripts\cargar_base_nube.py`: aplica `database/schema.sql` y carga los 88.890 lugares de `data/dataset_unificado_ARGENTINA.csv` (con provincia, región, partido y zona) en bloques (pide confirmación y no borra nada si la base ya tiene datos).
 2. Abrí `backend\.env` y pegá tu **clave nueva** de Gemini en `GEMINI_API_KEY` (y revisá `DATABASE_URL`). Hay un molde en `backend\.env.example`. Para el login completá también `GOOGLE_CLIENT_ID` y `SESSION_SECRET` (ver `docs/despliegue_y_login.md`) y creá `frontend\.env` a partir de `frontend\.env.example`.
 3. Doble clic en **`setup.bat`** (instala dependencias de Python y Node, actualiza Vite y corre las auditorías).
 4. (Opcional, una vez) `python scripts\poblar_diseno.py` carga las tablas nuevas del diseño con los datos existentes.

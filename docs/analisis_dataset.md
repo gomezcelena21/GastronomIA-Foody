@@ -1,23 +1,36 @@
-# Base unificada de lugares (16/11/2026)
+# Base unificada de lugares (16/11/2026, ampliada el 27/11/2026)
 
-**Archivo de origen:** `Base_Unificada_Restricciones_Argentina.xlsx` (95.815 lugares de todo el país). **Lo que carga el sistema hoy:** `data/dataset_unificado_ARGENTINA.csv`, con **71.343 lugares de todo el país** (8,7 veces los 8.181 originales). La conversión se hace con `scripts/convertir_base_unificada.py --alcance argentina` y la carga con `scripts/cargar_base_unificada.py --csv data\dataset_unificado_ARGENTINA.csv`. Los 24.472 lugares restantes del Excel se descartan por confianza baja del dato (se pueden incluir con `--incluir-baja`).
+**Archivo de origen:** `Base_Unificada_Restricciones_Argentina.xlsx` (95.815 lugares de todo el país). **Lo que carga el sistema hoy:** `data/dataset_unificado_ARGENTINA.csv`, con **88.890 lugares de todo el país** (10,9 veces los 8.181 originales; ver «Ampliación del 27/11/2026»). La conversión se hace con `scripts/convertir_base_unificada.py --alcance argentina` y la carga con `scripts/cargar_base_unificada.py --csv data\dataset_unificado_ARGENTINA.csv`. Los 24.472 lugares restantes del Excel se descartan por confianza baja del dato (se pueden incluir con `--incluir-baja`).
 
 | Fuente | Lugares cargados | Licencia |
 |---|---|---|
-| Overture Maps Foundation (release 2026-10-21.0) | 62.880 | CDLA-Permissive-2.0 (atribución obligatoria) |
-| OpenStreetMap contributors | 5.431 | ODbL |
+| Overture Maps Foundation (releases 2026-10-21.0 y 2026-11-18.0) | 65.289 | CDLA-Permissive-2.0 (atribución obligatoria) |
+| OpenStreetMap contributors | 20.571 | ODbL |
 | BA Data (Gobierno de la Ciudad de Buenos Aires) | 2.721 | CC-BY-2.5-AR |
-| Guías kosher y de celíacos | 9 | listados públicos |
-| Google Places | 302 | términos de Google Maps Platform (ver aviso) |
+| Google Places | 301 | términos de Google Maps Platform (ver aviso) |
+| Guía kosher | 8 | listado público |
+| **Total** | **88.890** | |
+
+Además, datos abiertos de Mendoza (CC-BY 4.0) completan la cocina o el teléfono de 86 lugares que ya estaban en la base.
+
+### Ampliación del 27/11/2026
+La base del 16/11 (71.343 lugares) se amplió a **88.890**:
+- +2.409 lugares de Overture Maps (release 2026-11-18.0).
+- +15.144 lugares de OpenStreetMap (extracto de Geofabrik del 27/11/2026).
+- 7.703 lugares sin cocina reciben una inferida (etiqueta de OSM o palabra clara del nombre) y 150 suman datos de dieta de OSM (`diet:*`).
+- Se descartan nombres que no son locales («404 Not Found», «Sin nombre», «Error 500»), en la conversión y en la carga.
+- La recarga en producción se hace con `scripts/recargar_base_atomica.py` (una sola transacción, con `--simular` y respaldo previo).
+
+Los informes del 16/11 (validación y auditoría de muestra) describen la base de ese día, con 71.343 lugares.
 
 ## Decisiones de calidad
 
 1. **Alcance nacional.** La base, la validación (HU-03), el prompt de Gemini y los textos cubren toda la Argentina. Las consultas por lugares de otros países se rechazan con un mensaje explícito y no consultan la base. El buscador filtra por provincia, ciudad/localidad y partido (GBA).
 2. **Se excluyen 24.472 lugares de confianza baja**, salvo los que traen dato de restricción. Se pueden incluir con `--incluir-baja` (la base quedaría cerca de los 95.815 del Excel).
-3. **«Sin datos» no es «no».** Casi todos los lugares (más del 99 %) no tienen dato de restricción alimentaria: en la base quedan vacíos (NULL) y el sistema los muestra como «no confirmado». Solo 432 lugares tienen dato de sin TACC, ~203 de vegano y ~420 de vegetariano, y **ninguno está verificado con el local**. Lo «inferido» (por el nombre del lugar) queda marcado como inferido.
+3. **«Sin datos» no es «no».** Casi todos los lugares (más del 99 %) no tienen dato de restricción alimentaria: en la base quedan vacíos (NULL) y el sistema los muestra como «no confirmado». Solo 488 lugares figuran con opciones sin TACC, 301 con veganas y 635 con vegetarianas, y **ninguno está verificado con el local**. Lo «inferido» (por el nombre del lugar) queda marcado como inferido.
 4. **Tipos de cocina traducidos al vocabulario del sistema.** La base original usaba `pizza` mientras el buscador pedía `pizzeria`; ahora cada lugar trae ambos (y los equivalentes de hamburguesa, café, parrilla, sushi, etc.).
 5. **Coordenadas inválidas o imprecisas se descartan** (el lugar queda sin ubicación en el mapa pero se puede encontrar por zona).
-6. **Zonas para el modo sin IA:** 1.587 barrios, localidades, ciudades y partidos de todo el país salen de la base (`backend/zonas_dataset.py`, generado); el intérprete reconoce 1.598 al sumar la lista básica. Los partidos de GBA sin locales (por ejemplo Presidente Perón) se avisan en lugar de mostrar otra zona.
+6. **Zonas para el modo sin IA:** 1.888 barrios, localidades, ciudades y partidos de todo el país salen de la base (`backend/zonas_dataset.py`, generado); el intérprete reconoce 1.899 al sumar la lista básica. Los partidos de GBA sin locales (por ejemplo Presidente Perón) se avisan en lugar de mostrar otra zona.
 
 ## Aviso sobre Google Places
 
@@ -123,7 +136,7 @@ Atributos comparables reales: nombre, tipo, cocina, barrio, direccion, telefono,
 ---
 
 ## 5. Qué se hizo con estos hallazgos
-La base final es **PostgreSQL + PostGIS** (`database/schema.sql`), cargada con `scripts/cargar_base_unificada.py` desde `data/dataset_unificado_ARGENTINA.csv` (71.343 lugares de todo el país). `scripts/import_actual_to_postgres.py` quedó como importador legado del dataset original de 8.181 y solo debe usarse a propósito (`--legado`). La arquitectura vigente y el diseño del sistema están en `docs/arquitectura/arquitectura.md` y `docs/diseno_sistema_seccion5.md`.
+La base final es **PostgreSQL + PostGIS** (`database/schema.sql`), cargada con `scripts/cargar_base_unificada.py` desde `data/dataset_unificado_ARGENTINA.csv` (88.890 lugares de todo el país; en producción se recarga con `scripts/recargar_base_atomica.py`). `scripts/import_actual_to_postgres.py` quedó como importador legado del dataset original de 8.181 y solo debe usarse a propósito (`--legado`). La arquitectura vigente y el diseño del sistema están en `docs/arquitectura/arquitectura.md` y `docs/diseno_sistema_seccion5.md`.
 
 
 ## Jerarquía región > partido > zona (16/11/2026)
@@ -159,6 +172,8 @@ La base no contiene lugares de otros países. La regla se aplica en tres barrera
 Las 24 jurisdicciones, los alias y los lugares del exterior viven en `backend/geografia.py`, que comparten el backend, la conversión, la carga y la auditoría. La validación del chat es estricta con la provincia y con lugares del exterior inequívocos; no rechaza localidades argentinas que comparten nombre con ciudades extranjeras (`Concepción del Uruguay`, `La Paz`, `Lima`, `Asunción`).
 
 ### Resultados (16/11/2026)
+Corresponden a la base de ese día (71.343 lugares), antes de la ampliación del 27/11.
+
 - **CSV y base:** 71.343 filas, 0 provincias no argentinas, 0 coordenadas fuera de Argentina, 0 coordenadas incompletas. Reporte: `docs/pruebas/validacion_argentina_2026-11-16.md`.
 - **Muestra de auditoría:** 200 casos estratificados por fuente (semilla fija `20261116`): 100 % rastreable al Excel, 100 % de provincia/ciudad coherente, 100 % de coincidencia con el archivo crudo cuando existe, 2,5 % de duplicados exactos y 3 % de provincias dudosas (las 1.917 filas «Sin confirmar»). Reporte: `docs/pruebas/auditoria_muestra_2026-11-16.md`.
 - **Duplicados:** 653 grupos con clave estricta (nombre + dirección + provincia; sin dirección, coordenadas a ~10 m). La clave gruesa nombre + provincia + ciudad da 1.960 grupos y sobrecuenta sucursales; no se usa para borrar.

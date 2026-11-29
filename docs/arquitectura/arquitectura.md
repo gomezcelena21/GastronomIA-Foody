@@ -3,7 +3,7 @@
 ```
 Usuario → Frontend (React + Vite, :5173) → Backend (FastAPI, :8001) ⇄ Gemini (function calling)
                                                   ↓
-                                        PostgreSQL + PostGIS (71.343 lugares)
+                                        PostgreSQL + PostGIS (88.890 lugares)
 ```
 
 ## Componentes
@@ -17,7 +17,7 @@ Usuario → Frontend (React + Vite, :5173) → Backend (FastAPI, :8001) ⇄ Gemi
 | Base de datos | 14 tablas del diseño (12 entidades + 2 tablas de unión) y la tabla `comercios` (ver `docs/diseno_sistema_seccion5.md`) | `database/schema.sql` (catálogo original), `backend/models*.py` |
 
 ## Decisiones
-- **FastAPI + PostgreSQL/PostGIS:** consultas geográficas (cercanía) y búsqueda por texto sobre 71.343 lugares.
+- **FastAPI + PostgreSQL/PostGIS:** consultas geográficas (cercanía) y búsqueda por texto sobre 88.890 lugares.
 - **La IA nunca accede a la base:** solo recibe lo que el backend le devuelve; la auditoría lo verifica leyendo el código.
 - **La respuesta de la IA se valida antes de mostrarse:** si inventa teléfonos, links, mails o locales, o promete seguridad absoluta, se reemplaza por una respuesta con datos reales.
 - **Fallas de la IA:** 429, errores o respuestas vacías no rompen el sistema (mensaje claro o modo sin IA).
