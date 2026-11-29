@@ -157,6 +157,11 @@ class OrquestadorBackend:
         if not ok:
             log.warning("Respuesta de IA bloqueada (%s): %s", session_id, "; ".join(problemas))
             texto = diseno.construir_respuesta_segura(resultados)
+        elif resultados and getattr(self.servicio, "respuesta_de_ia", False):
+            # Nota de verificación: una sola vez, al final y puesta por el código (no por la IA).
+            sin_tacc = (bool(getattr(self.servicio, "pidio_sin_tacc", False))
+                        or bool(diseno.interpretar_consulta_local(consulta).get("requiere_sin_tacc")))
+            texto = diseno.agregar_nota_verificacion(texto, sin_tacc)
 
         id_conv = self._registrar(consulta, texto, resultados, session_id, id_usuario)
         return {"response": texto, "session_id": session_id, "restaurants": resultados,

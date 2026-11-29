@@ -81,6 +81,10 @@ class ChatService:
         self.db = db
         self.gemini = GeminiService(gemini_api_key)
         self.last_restaurants: list = []
+        # Del último mensaje: si el texto lo redactó una IA (Gemini o el respaldo) y si se buscó sin TACC.
+        # El orquestador los usa para agregar UNA nota de verificación al final (no la escribe la IA).
+        self.respuesta_de_ia = False
+        self.pidio_sin_tacc = False
         self.cuota = _control_cuota()
 
     # ------------------------------------------------------------- sesiones
@@ -205,6 +209,7 @@ class ChatService:
                 log.warning("El respaldo de IA no pudo responder: se sigue sin IA (%s)", e)
             else:
                 self.last_restaurants = restaurantes
+                self.respuesta_de_ia = True
                 if session_id:
                     try:
                         self._guardar_turno(session_id, message, texto)
@@ -266,6 +271,8 @@ class ChatService:
         ok, motivo = diseno.validar_parametros(args)
         if not ok:
             return {"error": motivo, "fuera_de_cobertura": True, "total": 0, "restaurants": []}
+        if args.get("requiere_sin_tacc"):
+            self.pidio_sin_tacc = True
 
         limite = diseno.normalizar_limite(args.get("limite"))
 
@@ -605,6 +612,8 @@ class ChatService:
         """Process a user message and return response."""
 
         self.last_restaurants = []
+        self.respuesta_de_ia = False
+        self.pidio_sin_tacc = False
 
         # HU-02: si pregunta por una garantía absoluta («100 %», «garantizado»,
         # «totalmente seguro»), se responde con el texto fijo y no se llama a
@@ -660,6 +669,7 @@ class ChatService:
                 final_text = response.text or ""
 
                 if final_text:
+                    self.respuesta_de_ia = True
                     self._guardar_turno(session_id, message, final_text)
                 return final_text or "No pude generar una respuesta."
 
