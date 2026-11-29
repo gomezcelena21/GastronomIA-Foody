@@ -375,7 +375,7 @@ class ChatService:
                         "has_vegan_options": row[19],
                         "has_lactose_free_options": row[20],
                     },
-                    "source_name": row[21],
+                    "source_name": diseno.nombre_fuente_publico(row[21]),
                 }
                 if dietas:
                     sin_dato = [nombre for _, nombre, idx in dietas if row[idx] is not True]
@@ -462,7 +462,7 @@ class ChatService:
                     "celiac_certified": row[29],
                 },
                 "source": {
-                    "name": row[30],
+                    "name": diseno.nombre_fuente_publico(row[30]),
                     "url": row[31],
                     "reliability": row[32],
                     "license": row[33],
@@ -581,7 +581,8 @@ class ChatService:
                 return {"error": "Fuente no encontrada"}
 
             return {
-                "source_name": row[0],
+                "source_name": diseno.nombre_fuente_publico(row[0]),
+                "source_name_completo": row[0],             # con releases/alcance: auditoría y atribución
                 "source_url": row[1],
                 "source_type": row[2],
                 "license": row[3],

@@ -356,7 +356,7 @@ def search_restaurants(
             "has_vegan_options": features.has_vegan_options if features else None,
             "has_lactose_free_options": features.has_lactose_free_options if features else None,
             "celiac_certified": features.celiac_certified if features else None,
-            "source_name": source.name if source else None,
+            "source_name": diseno.nombre_fuente_publico(source.name) if source else None,
             "source_url": source.url if source else None,
             "source_reliability": source.reliability if source else None,
         }
@@ -432,7 +432,8 @@ def get_restaurant(restaurant_id: int, db: Session = Depends(get_db)):
             "celiac_certified": features.celiac_certified if features else None,
         },
         "source": {
-            "name": source.name if source else None,
+            "name": diseno.nombre_fuente_publico(source.name) if source else None,
+            "full_name": source.name if source else None,     # nombre completo: auditoría y atribución
             "url": source.url if source else None,
             "reliability": source.reliability if source else None,
             "license": source.license if source else None,

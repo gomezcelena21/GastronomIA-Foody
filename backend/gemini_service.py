@@ -87,6 +87,7 @@ FORMATO DE RESPUESTA:
 - NO uses formato Markdown (no uses **, ##, *, -, etc.)
 - Respondé en texto plano con saltos de línea simples
 - Para negritas, simplemente escribí el texto sin formato
+- Redactá con naturalidad y sin repetir palabras: escribí «Encontré algunos lugares con opciones sin TACC», nunca «Encontré algunas opciones con opciones sin TACC». Si la persona nombró la zona, usala tal cual (por ejemplo «en Córdoba»), sin agregar «la provincia de»
 """
 
 

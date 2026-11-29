@@ -221,6 +221,21 @@ ADVERTENCIA_INFERIDA = "Información inferida. Confirmar con el local. " + ADVER
 SIN_DATOS_ALIMENTARIOS = "Sin datos"
 
 
+# Nombre de la fuente que ve el público. En la base (`sources.name`) queda el nombre completo, con
+# releases y alcance, para auditoría y atribución; acá solo se acorta al MOSTRARLO.
+_FUENTES_PUBLICAS = ("Google Places", "Overture Maps Foundation")
+
+
+def nombre_fuente_publico(nombre: Optional[str]) -> Optional[str]:
+    """«Google Places (solo identificación y restricciones)» -> «Google Places»; el resto queda igual."""
+    if not nombre:
+        return nombre
+    for corto in _FUENTES_PUBLICAS:
+        if nombre == corto or nombre.startswith(corto + " ("):
+            return corto
+    return nombre
+
+
 def advertencia_alimentaria(features: Optional[dict]) -> Optional[str]:
     """Advertencia para la ficha (HU-02). None si no hay datos alimentarios (la ficha muestra «Sin datos»)."""
     if not features:
@@ -400,7 +415,7 @@ def construir_respuesta_segura(resultados: Optional[list], maximo: int = 5, para
             linea += " — %s" % r["address"]
         if r.get("phone"):
             linea += " — Tel: %s" % r["phone"]
-        fuente = r.get("source_name")
+        fuente = nombre_fuente_publico(r.get("source_name"))
         if fuente:
             linea += " (Fuente: %s)" % fuente
         lineas.append(linea)
@@ -799,11 +814,14 @@ def _contexto_previo(historial: Optional[List[str]]) -> Optional[Dict[str, Any]]
 def _describir_busqueda(p: Dict[str, Any]) -> str:
     """Frase corta de lo que se entendió: «pizzería sin TACC en Palermo»."""
     cocinas = [_NOMBRES_COCINA.get(c, str(c).replace("_", " ")) for c in (p.get("tipo_cocina") or [])]
-    texto = " o ".join(cocinas[:2]) if cocinas else "locales"
+    texto = " o ".join(cocinas[:2]) if cocinas else "lugares"
     mods: List[str] = []
-    if p.get("requiere_sin_tacc"):
-        mods.append("sin TACC")
     opciones = [x for x, k in (("veganas", "requiere_vegano"), ("vegetarianas", "requiere_vegetariano")) if p.get(k)]
+    if p.get("requiere_sin_tacc"):
+        if cocinas:
+            mods.append("sin TACC")
+        else:                                   # «lugares con opciones sin TACC», no «locales sin TACC»
+            opciones.insert(0, "sin TACC")
     if opciones:
         mods.append("con opciones " + " y ".join(opciones))
     if mods:

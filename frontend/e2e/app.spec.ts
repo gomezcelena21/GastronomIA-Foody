@@ -72,6 +72,23 @@ test.describe('Acceso y chat', () => {
   })
 })
 
+test.describe('Menú superior', () => {
+  for (const ancho of [641, 700, 830, 900]) {
+    test(`a ${ancho} px entran todas las pestañas, sin barra horizontal`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 800 })
+      await apiBasica(page)
+      await entrarComoInvitado(page)
+      const menu = page.locator('aside')
+      const { scroll, client } = await menu.evaluate(e => ({ scroll: e.scrollWidth, client: e.clientWidth }))
+      expect(scroll).toBeLessThanOrEqual(client)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho)
+      const caja = await menu.boundingBox()
+      const perfil = await menu.getByRole('button', { name: /Perfil/ }).boundingBox()
+      expect(perfil!.x + perfil!.width).toBeLessThanOrEqual(caja!.x + caja!.width)
+    })
+  }
+})
+
 test.describe('Explorar', () => {
   test('muestra resultados, filtros y mapa', async ({ page }) => {
     await apiBasica(page)
