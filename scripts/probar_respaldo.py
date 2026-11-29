@@ -136,7 +136,15 @@ def main(argv=None) -> int:
     mostrar("Validación: %s" % ("pasa" if ok else "NO pasa"))
     for problema in problemas:
         mostrar("   - %s" % problema)
-    mostrar("\n--- respuesta del respaldo ---\n%s" % texto)
+    mostrar("\n--- respuesta del respaldo (tal cual) ---\n%s" % texto)
+    if ok:
+        # Lo mismo que hace el orquestador en producción antes de mostrarla.
+        final = diseno.corregir_datos_inventados(diseno.corregir_redaccion_ia(texto), resultados)
+        if resultados:
+            sin_tacc = any(a.get("requiere_sin_tacc") for n, a in herramientas if n == "buscar_restaurantes") \
+                or bool(diseno.interpretar_consulta_local(args.mensaje).get("requiere_sin_tacc"))
+            final = diseno.agregar_nota_verificacion(final, sin_tacc)
+        mostrar("\n--- como la vería la persona en el chat ---\n%s" % final)
     return 0 if ok else 1
 
 

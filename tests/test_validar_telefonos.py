@@ -51,6 +51,7 @@ class VariosNumeros(unittest.TestCase):
             "4567-8901 o 4567-8902": ("4567-8901", "4567-8902"),
             "4567 8901;+54 9 11 2345 6789": ("4567 8901", "+54 9 11 2345 6789"),
             "4567-8901 / 8902": ("4567-8901", "4567-8902"),   # la segunda línea solo cambia el final
+            "+54 351 423 2799:+54 351 422 8353": ("+54 351 423 2799", "+54 351 422 8353"),   # caso del CSV
         }
         for campo, escritos in campos.items():
             for escrito in escritos:
@@ -85,6 +86,50 @@ class SinDejarPasarInventados(unittest.TestCase):
 
     def test_sin_telefonos_en_la_base(self):
         self.assertEqual(len(problemas_de_telefono("Tel: 4567-8901", [local(None)])), 1)
+
+
+class GuionesYEspaciosTipograficos(unittest.TestCase):
+    """Caso real (Groq, 29/11): «0351 555‑0202» con guion U+2011. Antes se cortaba y no se controlaba."""
+
+    CAMPO = "0351 555-0202; 0351 555-0203"
+
+    def test_numero_real_con_guion_raro_pasa(self):
+        for guion in ("‐", "‑", "‒", "–", "—", "−", "－"):
+            texto = "Tel.: 0351 555%s0202 / 0351 555%s0203" % (guion, guion)
+            self.assertEqual(problemas_de_telefono(texto, [local(self.CAMPO)]), [], repr(guion))
+
+    def test_numero_inventado_con_guion_raro_se_bloquea(self):
+        for guion in ("‑", "–", "−"):
+            problemas = problemas_de_telefono("Tel.: 0351 999%s1234" % guion, [local(self.CAMPO)])
+            self.assertEqual(len(problemas), 1, repr(guion))
+
+    def test_espacios_raros_e_invisibles(self):
+        for separador in (" ", " ", " ", "​", "⁠"):
+            inventado = "Tel.: 0351%s999%s1234" % (separador, separador)
+            self.assertEqual(len(problemas_de_telefono(inventado, [local(self.CAMPO)])), 1, repr(separador))
+            real = "Tel.: 0351%s555%s0202" % (separador, separador)
+            self.assertEqual(problemas_de_telefono(real, [local(self.CAMPO)]), [], repr(separador))
+
+
+class VariosNumerosPegados(unittest.TestCase):
+    """«4567-8901 - 4567-8902» la regex lo toma como un solo número. Antes solo se miraba el último."""
+
+    CAMPO = "+54 11 4567-8901; +54 11 4567-8902"
+
+    def test_dos_reales_pegados_pasan(self):
+        for texto in ("Tel: 4567-8901 - 4567-8902", "Tel: 4567 8901 4567 8902",
+                      "Tel: +54 11 4567-8901 - +54 11 4567-8902", "Tel: 4567-8901 – 4567-8902"):
+            self.assertEqual(problemas_de_telefono(texto, [local(self.CAMPO)]), [], texto)
+
+    def test_inventado_delante_de_uno_real_se_bloquea(self):
+        for texto in ("Tel: 1111-2222 - 4567-8902", "Tel: 1111 2222 4567 8902", "Tel: 4567-8901 - 1111-2222"):
+            self.assertEqual(len(problemas_de_telefono(texto, [local(self.CAMPO)])), 1, texto)
+
+    def test_un_solo_numero_largo_sigue_igual(self):
+        campo = "+54 9 11 4567-8901"
+        self.assertEqual(problemas_de_telefono("Tel: +54 9 11 4567-8901", [local(campo)]), [])
+        self.assertEqual(problemas_de_telefono("Tel: 011 15 4567-8901", [local(campo)]), [])
+        self.assertEqual(problemas_de_telefono("Tel: +54 11 4567 - 8901", [local(campo)]), [])
 
 
 if __name__ == "__main__":

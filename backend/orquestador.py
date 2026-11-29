@@ -176,6 +176,8 @@ class OrquestadorBackend:
             # «algunas opciones con opciones sin TACC» -> «algunos lugares con opciones sin TACC» (Gemini y
             # respaldo). No depende de que la IA siga la instrucción; los nombres de locales no se tocan.
             texto = diseno.corregir_redaccion_ia(texto)
+            # «según el comercio» sin datos de un comercio y «actualizado al momento de la consulta»
+            texto = diseno.corregir_datos_inventados(texto, resultados)
 
         ok, problemas = self.validar_respuesta_ia(texto, resultados)
         if not ok:

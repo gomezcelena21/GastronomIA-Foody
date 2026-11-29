@@ -99,6 +99,67 @@ class EnElOrquestador(unittest.TestCase):
         texto = "Texto armado por el código: opciones con opciones (no debería pasar, pero no es de la IA)."
         self.assertEqual(orquestar(ServicioFalso(texto, False))["response"], texto)
 
+    def test_tambien_corrige_datos_inventados(self):
+        texto = ("«La Esquina»\nTiene opciones sin TACC (según el comercio).\n\n"
+                 "Fuente: Google Places (actualizado al momento de la consulta).")
+        r = orquestar(ServicioFalso(texto, True, self.LOCALES))["response"]
+        self.assertIn("Tiene opciones sin TACC (según la fuente).", r)
+        self.assertIn("Fuente: Google Places.", r)
+        self.assertNotIn("actualizado", r)
+
+
+OSM = [{"name": "La Esquina", "source_name": "OpenStreetMap contributors", "source_type": "public_source"}]
+COMERCIO = [{"name": "Lo de Ana", "source_name": "Registro de comercios GastronomIA", "source_type": "registro_comercio"}]
+# Caso real: respuesta del respaldo (Groq) el 29/11 con datos de ejemplo
+RESPALDO_REAL = ("«Bodegón de Prueba»  \nCórdoba, Nueva Córdoba – Av. de Ejemplo 123  \n"
+                 "Tiene opciones sin TACC (según el comercio).  \n\n"
+                 "«Pizzería Demo»  \nOfrece platos sin TACC (según el comercio).  \n\n"
+                 "Fuente: Datos de ejemplo (actualizado al momento de la consulta).  \n\n"
+                 "Si necesitás más alternativas, podés ampliar la zona o incluir otro tipo de cocina.")
+
+
+class DatosInventados(unittest.TestCase):
+    def test_caso_real_del_respaldo(self):
+        r = d.corregir_datos_inventados(RESPALDO_REAL, OSM)
+        self.assertEqual(r.count("(según la fuente)"), 2)
+        self.assertNotIn("según el comercio", r)
+        self.assertIn("Fuente: Datos de ejemplo.  \n", r)
+        self.assertNotIn("actualizado", r)
+        for igual in ("«Bodegón de Prueba»", "«Pizzería Demo»", "Av. de Ejemplo 123",
+                      "Si necesitás más alternativas, podés ampliar la zona o incluir otro tipo de cocina."):
+            self.assertIn(igual, r)
+
+    def test_formas_de_atribuir_al_comercio(self):
+        for antes, despues in {
+            "Tiene opciones sin TACC según el comercio.": "Tiene opciones sin TACC según la fuente.",
+            "Según el comercio, tiene opciones veganas.": "Según la fuente, tiene opciones veganas.",
+            "Hacen delivery (lo cargó el propio comercio).": "Hacen delivery (según la fuente).",
+            "Sin TACC, según lo que informó el comercio.": "Sin TACC, según la fuente.",
+        }.items():
+            self.assertEqual(d.corregir_datos_inventados(antes, OSM), despues, antes)
+
+    def test_si_hay_datos_de_un_comercio_se_respeta(self):
+        texto = "«Lo de Ana» tiene opciones sin TACC (lo cargó el propio comercio)."
+        self.assertEqual(d.corregir_datos_inventados(texto, COMERCIO), texto)
+        self.assertEqual(d.corregir_datos_inventados(texto, OSM + COMERCIO), texto)
+
+    def test_fechas_inventadas(self):
+        for antes, despues in {
+            "Fuente: OSM (actualizado al momento de la consulta).": "Fuente: OSM.",
+            "Fuente: OSM (datos actualizados en tiempo real)": "Fuente: OSM",
+            "Fuente: OSM, actualizado hoy.": "Fuente: OSM.",
+            "Te paso tres lugares. Los datos están actualizados al momento de la consulta. ¡Que lo disfrutes!":
+                "Te paso tres lugares. ¡Que lo disfrutes!",
+            "Los datos están actualizados en tiempo real.\n«La Esquina»": "«La Esquina»",
+        }.items():
+            self.assertEqual(d.corregir_datos_inventados(antes, OSM), despues, antes)
+
+    def test_no_toca_nombres_ni_frases_normales(self):
+        for texto in ("«Actualizado hoy» es un bar en Palermo.", "**Según el comercio** es un local de Rosario.",
+                      "Confirmá con el comercio antes de ir.", "El menú se actualiza cada semana.",
+                      "Abre hoy de 12 a 23.", "", None):
+            self.assertEqual(d.corregir_datos_inventados(texto, OSM), texto, texto)
+
 
 if __name__ == "__main__":
     unittest.main()

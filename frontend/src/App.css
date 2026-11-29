@@ -111,6 +111,9 @@ header img{width:44px;height:44px;border-radius:50%;object-fit:cover;background:
 .col{min-width:0;display:flex;flex-direction:column;gap:12px}
 .bub{background:#f3f7ff;border:1px solid var(--linea);border-radius:18px;padding:10px 16px;max-width:640px;line-height:1.5}
 .bub p{margin:4px 0}
+/* La IA separa los datos de cada local con saltos de línea simples; en Markdown serían un espacio y todo
+   quedaba en un solo renglón. pre-line los respeta (y sigue juntando los espacios repetidos). */
+.bub p,.bub li{white-space:pre-line}
 .row.user .bub{background:var(--celeste);border-color:#cfe0fc}
 .dots{color:var(--suave);font-style:italic}
 .strip{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px}

@@ -78,6 +78,14 @@ class NotaUnica(unittest.TestCase):
         respuesta = "Te recomiendo «La Esquina», en Córdoba.\n\nTambién «El Patio»."
         self.assertEqual(d.quitar_notas_repetidas(respuesta), respuesta)
 
+    def test_conserva_los_saltos_de_linea_de_markdown(self):
+        # Dos espacios al final de una línea = salto de línea en Markdown. Si se borran, las líneas se pegan.
+        respuesta = ("«Bodegón de Prueba»  \nDirección: Av. de Ejemplo 123  \n"
+                     "Teléfono: +54 351 555 0101 (dato no verificado)  \nFuente: Datos de ejemplo")
+        self.assertEqual(d.quitar_notas_repetidas(respuesta),
+                         "«Bodegón de Prueba»  \nDirección: Av. de Ejemplo 123  \n"
+                         "Teléfono: +54 351 555 0101  \nFuente: Datos de ejemplo")
+
     def test_la_nota_es_un_parrafo_aparte_en_markdown(self):
         # Después de una lista, una línea pegada quedaría dentro del último ítem.
         texto = d.agregar_nota_verificacion("1. «La Esquina»\n2. «El Patio»", sin_tacc=True)

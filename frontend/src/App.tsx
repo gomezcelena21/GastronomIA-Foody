@@ -26,6 +26,9 @@ const consultaInicial = (): string => { try { return sessionStorage.getItem('foo
 const DEF: Prof = { name: '', email: '', bio: '', cuisines: [], tacc: false, veg: false, vegan: false, province: 'Buenos Aires' }
 const CUIS: [string, string][] = [['Todas', ''], ['Italiana', 'italiana'], ['Pizza', 'pizzeria'], ['Hamburguesas', 'hamburguesa'], ['Sushi', 'japonesa'], ['Asiática', 'asiatica'], ['Parrilla', 'parrilla'], ['Café', 'cafe'], ['Comida rápida', 'comida_rapida']]
 const EMO: Record<string, string> = { pizzeria: '🍕', hamburguesa: '🍔', japonesa: '🍣', cafe: '☕', parrilla: '🥩', italiana: '🍝', asiatica: '🥢', china: '🥡', mexicana: '🌮', comida_rapida: '🍟', peruana: '🐟', sandwicheria: '🥪' }
+// Los mensajes se ven con «white-space: pre-line» (App.css): cada salto de línea es un renglón. Un salto con
+// dos espacios antes («  \n») en Markdown ya es un <br>, y con pre-line quedaría doble: se pasa a uno simple.
+const saltosSimples = (t: string) => t.replace(/[ \t]{2,}\n/g, '\n')
 const TABS: [Tab, string, string][] = [['chat', '💬', 'Chat'], ['explorar', '🔍', 'Explorar'], ['lugares', '📍', 'Mis lugares'], ['favoritos', '♡', 'Favoritos'], ['premium', '💎', 'Premium'], ['perfil', '👤', 'Perfil']]
 // Sugerencias de todo el país (la base cubre las 24 provincias, no solo CABA)
 const SUG = ['Restaurantes en Palermo', 'Opciones sin TACC en Córdoba', 'Parrillas en Mendoza', 'Comida vegana en Rosario']
@@ -275,7 +278,7 @@ function Chat({ cp, prof, on }: { cp: CP; prof: Prof; on: boolean }) {
           <div key={i} className={'row ' + m.role}>
             {m.role === 'bot' && <img src={bot} alt="" className="av" />}
             <div className="col">
-              <div className="bub"><Markdown>{m.text}</Markdown></div>
+              <div className="bub"><Markdown>{saltosSimples(m.text)}</Markdown></div>
               {m.places && m.places.length > 0 && <div className="strip">{m.places.slice(0, 6).map(p => <Card key={p.id} {...cp(p)} />)}</div>}
             </div>
           </div>

@@ -72,6 +72,48 @@ test.describe('Acceso y chat', () => {
   })
 })
 
+test.describe('Saltos de línea en las respuestas', () => {
+  // La IA escribe fichas con saltos de línea simples («Dirección: …\nFuente: …»). En Markdown eso es un
+  // espacio y quedaban pegadas en un solo renglón. Con dos espacios al final («  \n») no debe quedar doble.
+  for (const [caso, salto] of [['salto simple', '\n'], ['salto con dos espacios', '  \n']] as const) {
+    test(`cada dato en su renglón (${caso})`, async ({ page }) => {
+      const respuesta = ['«Bodegón de Prueba»', 'Dirección: Av. de Ejemplo 123', 'Teléfono: +54 351 555 0101',
+        'Fuente: Datos de ejemplo'].join(salto)
+      await apiBasica(page)
+      await page.route('**/api/chat', async route => {
+        if (route.request().method() !== 'POST') return route.continue()
+        await route.fulfill({ json: { response: respuesta, session_id: 's1', validada: true, id_conversacion: 1, restaurants: [] } })
+      })
+      await entrarComoInvitado(page)
+      await page.getByPlaceholder('Escribí tu mensaje…').fill('Opciones sin TACC en Córdoba')
+      await page.getByPlaceholder('Escribí tu mensaje…').press('Enter')
+
+      const parrafo = page.locator('.bub p').filter({ hasText: 'Bodegón de Prueba' })
+      await expect(parrafo).toBeVisible()
+      // 4 datos = 4 renglones: ni pegados (1) ni con renglones en blanco en el medio (7)
+      const renglones = await parrafo.evaluate(p => {
+        const alto = parseFloat(getComputedStyle(p).lineHeight)
+        return Math.round(p.getBoundingClientRect().height / alto)
+      })
+      expect(renglones).toBe(4)
+      // y cada dato empieza en un renglón más abajo que el anterior
+      const arriba = (t: string) => parrafo.evaluate((p, texto) => {
+        const recorrer = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+        for (let n = recorrer.nextNode(); n; n = recorrer.nextNode()) {
+          const i = n.textContent!.indexOf(texto)
+          if (i >= 0) {
+            const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1)
+            return r.getBoundingClientRect().top
+          }
+        }
+        return -1
+      }, t)
+      const tops = [await arriba('Bodegón'), await arriba('Dirección'), await arriba('Teléfono'), await arriba('Fuente')]
+      for (let i = 1; i < tops.length; i++) expect(tops[i]).toBeGreaterThan(tops[i - 1])
+    })
+  }
+})
+
 test.describe('Respuesta sin IA', () => {
   test('la advertencia alimentaria se ve como párrafo aparte, no dentro del último ítem', async ({ page }) => {
     const advertencia = 'La información disponible no garantiza la ausencia de contaminación cruzada. Confirmá con el local antes de ir.'
