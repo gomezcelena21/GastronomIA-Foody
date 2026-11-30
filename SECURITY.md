@@ -17,7 +17,7 @@ La rama `main` es la única versión desplegada y recibe correcciones de segurid
 2. Describí el problema, cómo reproducirlo y el impacto que creés que tiene.
 3. Si podés, incluí una prueba de concepto mínima (sin datos reales de terceros).
 
-También podés escribir a **contacto@gastronomia.com.ar** con el asunto `SEGURIDAD`.
+También podés escribir a **contacto.gastronomiaia@gmail.com** con el asunto `SEGURIDAD`.
 
 Qué esperar:
 

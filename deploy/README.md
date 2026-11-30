@@ -136,7 +136,7 @@ En **Vercel → Project → Settings → Environment Variables**:
 ```env
 VITE_API_URL=https://api.tudominio.com
 VITE_GOOGLE_CLIENT_ID=tu-client-id.apps.googleusercontent.com
-VITE_CONTACT_EMAIL=contacto@gastronomia.com.ar
+VITE_CONTACT_EMAIL=contacto.gastronomiaia@gmail.com
 ```
 
 `VITE_CONTACT_EMAIL` es el correo público que aparece en `/privacidad` y
@@ -421,7 +421,7 @@ El frontend en Vercel lleva sus propias cabeceras en `frontend/vercel.json`: HST
 
 El frontend sirve `/privacidad` y `/terminos` (componente `frontend/src/Legal.tsx`)
 y el landing enlaza a ambas. El correo de contacto sale de
-`VITE_CONTACT_EMAIL` (por defecto `contacto@gastronomia.com.ar`).
+`VITE_CONTACT_EMAIL` (por defecto `contacto.gastronomiaia@gmail.com`).
 
 Antes de publicar, revisá que:
 
