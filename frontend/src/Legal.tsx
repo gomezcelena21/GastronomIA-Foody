@@ -3,7 +3,7 @@ import './Legal.css'
 
 // El correo es público y configurable por Vercel: VITE_CONTACT_EMAIL.
 // No es un secreto, así que puede vivir en el frontend.
-const CONTACTO = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || 'contacto@gastronomia.com.ar'
+const CONTACTO = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || 'contacto.gastronomiaia@gmail.com'
 
 type Pagina = 'privacidad' | 'terminos'
 
