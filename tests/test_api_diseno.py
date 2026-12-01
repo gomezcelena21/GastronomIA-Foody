@@ -39,6 +39,7 @@ class ApiSinBaseDeDatos(unittest.TestCase):
 
     def setUp(self):
         main._limitador_chat = diseno.LimitadorTasa(20, 60)
+        main._limitador_general = diseno.LimitadorTasa(100000, 60)   # el límite general por IP no interfiere con las pruebas
 
     # --- parámetros de búsqueda que antes daban error 500
     def test_busqueda_rechaza_limit_y_offset_invalidos(self):

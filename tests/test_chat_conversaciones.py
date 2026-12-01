@@ -65,6 +65,7 @@ class ConversacionesPorCuenta(unittest.TestCase):
         os.environ["SESSION_SECRET"] = SECRETO    # token real: /api/chat acepta cuenta o invitado
         cls.h = cls._cabecera(cls.uid, cls.sub)
         main._limitador_chat = diseno.LimitadorTasa(60, 60)
+        main._limitador_general = diseno.LimitadorTasa(100000, 60)   # el límite general por IP no interfiere con las pruebas
 
     @classmethod
     def tearDownClass(cls):

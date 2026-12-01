@@ -33,4 +33,4 @@ PY
 # recorre la cabecera de derecha a izquierda y se queda con la primera IP pública, que es la que
 # agregó el proxy y no se puede falsear. En docker-compose.yml se restringe aún más (solo Caddy).
 PROXIES_PRIVADOS="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
-exec uvicorn main:app --host 0.0.0.0 --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-$PROXIES_PRIVADOS}"
+exec uvicorn main:app --host 0.0.0.0 --port "${PORT:-8000}" --no-server-header --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-$PROXIES_PRIVADOS}"

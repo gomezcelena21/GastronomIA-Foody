@@ -2,20 +2,20 @@
 # Instalar:  pip install -r backend/requirements.txt
 # Auditar:   pip install pip-audit  &&  pip-audit -r backend/requirements.txt
 
-fastapi>=0.115
+fastapi>=0.165.0
 starlette>=1.10.0          # corrige CVE-2026-48710 (Host malformado). Para StaticFiles en Windows: >=1.1.0
 uvicorn>=0.54.0
-sqlalchemy>=2.1.8
+sqlalchemy>=2.1.9
 geoalchemy2>=0.15
 psycopg2-binary>=2.9.13
 python-dotenv>=1.2.4
 pydantic>=2.14.4
 requests>=2.34.2
-google-auth>=2.30       # login con Google (verifica el ID token)
+google-auth>=2.63.1      # login con Google (verifica el ID token)
 httpx>=0.28.1              # solo para las pruebas de la API (TestClient)
 
 # SDK oficial de Gemini (el viejo "google-generativeai" está obsoleto).
-google-genai>=1.0
+google-genai>=3.6.1
 
 # Sentry es opcional: sin SENTRY_DSN no se envía nada.
-sentry-sdk[fastapi]>=2.75.0
+sentry-sdk>=3.0.1          # la v3 ya trae la integración con FastAPI (no existe el extra [fastapi])
