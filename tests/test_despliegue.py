@@ -51,6 +51,27 @@ class Despliegue(unittest.TestCase):
         self.assertNotIn("FORWARDED_ALLOW_IPS:-*", entrada)
         self.assertIn("10.0.0.0/8", entrada)
 
+    def test_detras_de_cloudflare_se_ve_la_ip_real_y_no_se_puede_falsear(self):
+        """Render pasa todo por Cloudflare: sin sus rangos, el servidor veía la IP de Cloudflare (1/12/2026)."""
+        import re
+        try:
+            from uvicorn.middleware.proxy_headers import _TrustedHosts
+        except ImportError:
+            self.skipTest("uvicorn no instalado")
+        entrada = leer("deploy/entrypoint.sh")
+        rangos = ",".join(re.search(r'^%s="([^"]+)"' % nombre, entrada, re.M).group(1)
+                          for nombre in ("PROXIES_PRIVADOS", "CLOUDFLARE"))
+        confianza = _TrustedHosts(rangos)
+        ip = lambda xff: confianza.get_trusted_client_address(xff)[0]
+        # El balanceador de Render (10.x) y Cloudflare son de confianza; el visitante no.
+        self.assertIn("10.206.25.235", confianza)
+        for nodo in ("198.41.230.252", "104.23.243.37", "172.71.222.214", "2606:4700::1"):
+            self.assertIn(nodo, confianza)
+        self.assertNotIn("181.47.12.9", confianza)
+        self.assertEqual(ip("181.47.12.9, 104.23.243.37"), "181.47.12.9")              # IP real del visitante
+        self.assertEqual(ip("6.6.6.6, 181.47.12.9, 198.41.230.252"), "181.47.12.9")   # inventar una IP no sirve
+        self.assertEqual(ip("6.6.6.6, 181.47.12.9"), "181.47.12.9")                   # sin Cloudflare, igual
+
     def test_carga_a_la_nube_pide_confirmacion_y_protege_los_datos(self):
         s = leer("scripts/cargar_base_nube.py")
         self.assertIn("Escribí SI", s)
