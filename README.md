@@ -93,4 +93,8 @@ Hallazgos, correcciones y pendientes: `docs/seguridad_ciberseguridad.md`. En res
 Dietéticos: solo unos pocos cientos de lugares tienen dato de restricción y ninguno está verificado con el local (la información alimentaria nunca se presenta como garantía). Unos 2.700 lugares de BA Data no tienen coordenadas. Ratings y precios requieren una fuente externa o carga manual. Cobertura de todo el país (solo Argentina). Cada lugar tiene su jerarquía región > partido > zona (CABA; GBA con 26 partidos agrupados en GBA Norte, Oeste y Sur; en el interior, la provincia) en las columnas `region`, `district` y `zone_macro`; 1.917 lugares quedan como «Sin confirmar» y 96 de GBA sin partido.
 
 ## Licencia
-Proyecto universitario sin fines de lucro. Datos: OpenStreetMap (ODbL) y BA Data (CC-BY-2.5-AR).
+© 2026 **Celena Gomez** ([@gomezcelena21](https://github.com/gomezcelena21)). **Todos los derechos reservados.**
+
+GastronomIA y Foody son creación de Celena Gomez. Que el repositorio sea público permite verlo, pero no copiarlo, modificarlo, distribuirlo ni presentarlo como propio sin permiso escrito de la autora. Cualquier copia sigue siendo obra suya y debe conservar el aviso de autoría. Para pedir permiso, escribí a contacto.gastronomiaia@gmail.com. Las condiciones completas están en [LICENSE](LICENSE).
+
+Los datos de terceros mantienen su propia licencia: OpenStreetMap (ODbL), Overture Maps (CDLA-Permissive-2.0) y BA Data (CC-BY-2.5-AR).
