@@ -53,6 +53,8 @@ jobs:
       CONSULTAS_POR_DIA: "10"
       ANONIMOS_POR_DIA: "5"
       ANONIMOS_POR_DIA_GLOBAL: "300"
+      # Las pruebas hacen muchos pedidos seguidos desde la misma "IP".
+      PEDIDOS_POR_MINUTO_IP: "100000"
       COMERCIOS_AUTOAPROBADOS: "1"
       # Activa la clase ApiConBaseDeDatos de tests/test_api_diseno.py.
       PRUEBAS_CON_BD: "1"

@@ -791,6 +791,13 @@ class LimitadorTasa:
             if len(self._eventos) > self.max_claves:
                 for k in [k for k, d in self._eventos.items() if not d or ahora - d[-1] > self.ventana]:
                     del self._eventos[k]
+                # Si una botnet manda miles de IPs distintas dentro de la misma ventana, ninguna
+                # está vencida y el diccionario crecería sin límite: se olvidan las menos recientes.
+                if len(self._eventos) > self.max_claves:
+                    sobran = len(self._eventos) - int(self.max_claves * 0.9)
+                    viejas = sorted(self._eventos, key=lambda k: self._eventos[k][-1])[:sobran]
+                    for k in viejas:
+                        del self._eventos[k]
             d = self._eventos[clave]
             while d and ahora - d[0] > self.ventana:
                 d.popleft()

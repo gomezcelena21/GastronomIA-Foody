@@ -19,6 +19,7 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text, func, or_
 from geoalchemy2 import Geography
@@ -65,6 +66,16 @@ if len(SESSION_SECRET) < sesion.LARGO_MIN_SECRETO or not GOOGLE_CLIENT_ID:
 _PROD = os.getenv("ENTORNO", "desarrollo").lower().startswith("prod")
 
 
+SENTRY_DATA_COLLECTION = {
+    "user_info": False,
+    "http_bodies": [],
+    "cookies": {"mode": "off"},
+    "url_query_params": {"mode": "off"},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "stack_frame_variables": False,
+}
+
+
 def _iniciar_sentry() -> None:
     """Sentry es opcional: sin SENTRY_DSN no se instala nada ni se envía nada."""
     dsn = os.getenv("SENTRY_DSN", "").strip()
@@ -80,7 +91,10 @@ def _iniciar_sentry() -> None:
             environment=os.getenv("SENTRY_ENVIRONMENT", "produccion" if _PROD else "desarrollo"),
             release=os.getenv("SENTRY_RELEASE") or None,
             traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0") or 0),
-            send_default_pii=False,
+            # Sentry 3 reemplazó send_default_pii por data_collection, y por defecto manda
+            # datos del usuario, cuerpos de los pedidos y lo que entra y sale de la IA.
+            # Acá se apaga todo eso: las conversaciones con Foody no salen del servidor.
+            data_collection=SENTRY_DATA_COLLECTION,
             integrations=[FastApiIntegration(), SqlalchemyIntegration()],
         )
         log.info("Sentry configurado (los errores se envían al panel).")
@@ -173,6 +187,11 @@ async def _ciclo_vida(_app):
     yield
 
 
+# Tope del cuerpo de los pedidos (413 si se pasa). En Render no hay Caddy delante, así que sin
+# esto un bot podía mandar un JSON de cientos de MB y llenar la memoria del servidor gratuito.
+# FastAPI cuenta los bytes reales: no sirve mentir en Content-Length ni mandarlo en pedazos.
+MAX_CUERPO_BYTES = int(os.getenv("MAX_CUERPO_BYTES", str(64 * 1024)))
+
 app = FastAPI(
     title="GastronomIA API",
     description="API para búsqueda y recomendación de restaurantes en Argentina",
@@ -181,6 +200,7 @@ app = FastAPI(
     redoc_url=None if _PROD else "/redoc",
     openapi_url=None if _PROD else "/openapi.json",
     lifespan=_ciclo_vida,
+    max_body_size=MAX_CUERPO_BYTES,
 )
 
 # CORS: solo los orígenes de FRONTEND_ORIGINS (en producción, el dominio del frontend)
@@ -204,6 +224,43 @@ async def cabeceras_seguras(request: Request, call_next):
     if request.url.path.startswith(("/api/auth", "/api/chat", "/api/usuarios", "/api/conversaciones", "/api/resenas", "/api/comercio", "/api/admin")):
         resp.headers.setdefault("Cache-Control", "no-store")
     return resp
+
+
+# Límite general por IP para TODA la API (el chat además tiene el suyo, más estricto).
+# Los bots que rastrean servidores recién desplegados repiten pedidos caros (búsquedas,
+# estadísticas) para agotar la base gratuita; con esto cada IP tiene un techo por minuto.
+_limitador_general = diseno.LimitadorTasa(
+    max_eventos=int(os.getenv("PEDIDOS_POR_MINUTO_IP", "300")), ventana_seg=60, max_claves=20000)
+
+
+@app.middleware("http")
+async def limitar_por_ip(request: Request, call_next):
+    ruta = request.url.path
+    if request.method != "OPTIONS" and (ruta.startswith("/api/") or ruta == "/health"):
+        ip = request.client.host if request.client else "desconocida"
+        if not _limitador_general.permitir(ip):
+            return JSONResponse({"detail": "Demasiados pedidos. Esperá un minuto."}, status_code=429,
+                                headers={"Retry-After": "60"})
+    return await call_next(request)
+
+
+# Respuestas que son iguales para todos y recorren toda la tabla (estadísticas, listas de
+# rubros y provincias): se guardan unos minutos para que repetirlas no golpee la base.
+_CACHE_AGREGADOS_SEG = float(os.getenv("CACHE_AGREGADOS_SEG", "600"))
+_cache_agregados: dict = {}
+
+
+def _cacheado(nombre: str, calcular):
+    import time as _time
+    if _CACHE_AGREGADOS_SEG <= 0:
+        return calcular()
+    ahora = _time.monotonic()
+    guardado = _cache_agregados.get(nombre)
+    if guardado and ahora - guardado[0] < _CACHE_AGREGADOS_SEG:
+        return guardado[1]
+    valor = calcular()
+    _cache_agregados[nombre] = (ahora, valor)
+    return valor
 
 
 # Endpoints del diseño (usuarios, restricciones, reseñas, mensajes) y tablas nuevas
@@ -249,21 +306,21 @@ def health_check(db: Session = Depends(get_db)):
 @app.get("/api/establecimientos", response_model=SearchResponse)
 @app.get("/api/restaurants", response_model=SearchResponse)
 def search_restaurants(
-    province: Optional[str] = None,
-    city: Optional[str] = None,
-    neighborhood: Optional[str] = None,
-    region: Optional[str] = None,
-    district: Optional[str] = None,
-    zone: Optional[str] = None,
-    cuisine: Optional[str] = None,
+    province: Optional[str] = Query(default=None, max_length=100),
+    city: Optional[str] = Query(default=None, max_length=100),
+    neighborhood: Optional[str] = Query(default=None, max_length=100),
+    region: Optional[str] = Query(default=None, max_length=100),
+    district: Optional[str] = Query(default=None, max_length=100),
+    zone: Optional[str] = Query(default=None, max_length=100),
+    cuisine: Optional[str] = Query(default=None, max_length=100),
     price_max: Optional[int] = None,
-    lat: Optional[float] = None,
-    lon: Optional[float] = None,
-    radius_km: float = 5.0,
+    lat: Optional[float] = Query(default=None, ge=-90, le=90),
+    lon: Optional[float] = Query(default=None, ge=-180, le=180),
+    radius_km: float = Query(default=5.0, ge=0, le=1000, allow_inf_nan=False),
     gluten_free: Optional[bool] = None,
     vegetarian: Optional[bool] = None,
     vegan: Optional[bool] = None,
-    search: Optional[str] = None,
+    search: Optional[str] = Query(default=None, max_length=100),
     # ge=1 evita la división por cero de `offset // limit`; offset negativo rompía la consulta (500)
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
@@ -478,9 +535,9 @@ def get_restaurant(restaurant_id: int, db: Session = Depends(get_db)):
 
 @app.get("/api/restaurants/nearby")
 def find_nearby(
-    lat: float,
-    lon: float,
-    radius_km: float = 2.0,
+    lat: float = Query(ge=-90, le=90),
+    lon: float = Query(ge=-180, le=180),
+    radius_km: float = Query(default=2.0, ge=0, le=1000, allow_inf_nan=False),
     limit: int = 10,
     db: Session = Depends(get_db)
 ):
@@ -531,8 +588,7 @@ def find_nearby(
     }
 
 
-@app.get("/api/stats")
-def get_stats(db: Session = Depends(get_db)):
+def _calcular_get_stats(db: Session):
     """Get database statistics."""
     
     total = db.query(Restaurant).filter(Restaurant.is_active == True).count()
@@ -562,12 +618,20 @@ def get_stats(db: Session = Depends(get_db)):
         "by_source": {s: c for s, c in by_source},
     }
 
+@app.get("/api/stats")
+def get_stats(db: Session = Depends(get_db)):
+    return _cacheado("get_stats", lambda: _calcular_get_stats(db))
+
+
+
+def _calcular_get_sources(db: Session):
+    """Get all data sources."""
+    return [SourceResponse.model_validate(x).model_dump() for x in db.query(Source).all()]
 
 @app.get("/api/sources", response_model=List[SourceResponse])
 def get_sources(db: Session = Depends(get_db)):
-    """Get all data sources."""
-    sources = db.query(Source).all()
-    return sources
+    return _cacheado("get_sources", lambda: _calcular_get_sources(db))
+
 
 
 # ============================================================
@@ -808,8 +872,7 @@ def chat_reset(request: Request, payload: ChatSessionReset, db: Session = Depend
     return {"status": "ok", "message": "Sesión reiniciada"}
 
 
-@app.get("/api/cuisines")
-def get_cuisine_types(db: Session = Depends(get_db)):
+def _calcular_get_cuisine_types(db: Session):
     """Get all distinct cuisine types in the database."""
     query = text("""
         SELECT DISTINCT unnest(cuisine_type) as cuisine
@@ -821,9 +884,13 @@ def get_cuisine_types(db: Session = Depends(get_db)):
     cuisines = [row[0] for row in result.fetchall() if row[0]]
     return {"cuisines": cuisines}
 
+@app.get("/api/cuisines")
+def get_cuisine_types(db: Session = Depends(get_db)):
+    return _cacheado("get_cuisine_types", lambda: _calcular_get_cuisine_types(db))
 
-@app.get("/api/provinces")
-def get_provinces(db: Session = Depends(get_db)):
+
+
+def _calcular_get_provinces(db: Session):
     """Get all distinct provinces in the database."""
     query = text("""
         SELECT DISTINCT province, COUNT(*) as count
@@ -836,9 +903,13 @@ def get_provinces(db: Session = Depends(get_db)):
     provinces = [{"name": row[0], "count": row[1]} for row in result.fetchall()]
     return {"provinces": provinces}
 
+@app.get("/api/provinces")
+def get_provinces(db: Session = Depends(get_db)):
+    return _cacheado("get_provinces", lambda: _calcular_get_provinces(db))
 
-@app.get("/api/analytics")
-def get_analytics(db: Session = Depends(get_db)):
+
+
+def _calcular_get_analytics(db: Session):
     """Get comprehensive analytics data for the dashboard."""
     
     # Total
@@ -916,6 +987,11 @@ def get_analytics(db: Session = Depends(get_db)):
         "null_province": null_province,
         "null_city": null_city,
     }
+
+@app.get("/api/analytics")
+def get_analytics(db: Session = Depends(get_db)):
+    return _cacheado("get_analytics", lambda: _calcular_get_analytics(db))
+
 
 
 from fastapi.responses import FileResponse
