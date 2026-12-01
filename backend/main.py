@@ -126,6 +126,17 @@ def _optimizar_base() -> None:
     if os.getenv("OPTIMIZAR_AL_INICIAR", "1") != "1":
         return
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        # Con un usuario de solo datos (recomendado en producción) no se puede crear índices
+        # ni analizar tablas ajenas: eso queda para el dueño (database/maintenance.sql).
+        try:
+            duena = conn.exec_driver_sql(
+                "SELECT pg_has_role(current_user, tableowner, 'USAGE') FROM pg_tables "
+                "WHERE schemaname = 'public' AND tablename = 'restaurants'").scalar()
+        except Exception:
+            duena = True
+        if duena is False:
+            log.info("Optimizar al iniciar: el usuario de la app no es dueño de las tablas; se omite.")
+            return
         for sql in _INDICES_MANTENIMIENTO:
             try:
                 conn.exec_driver_sql(sql)
