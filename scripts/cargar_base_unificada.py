@@ -23,6 +23,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))      # para importar convertir_base_unificada.nombre_basura
 from geografia import coordenadas_en_argentina, normalizar_provincia  # noqa: E402
+from rubros import canonizar_lista  # noqa: E402  (un solo código por rubro)
 
 CSV_POR_DEFECTO = RAIZ / "data" / "dataset_unificado_ARGENTINA.csv"
 LOTE = 1000
@@ -77,7 +78,7 @@ def valores_restaurante(r: dict, source_id: int, hoy: date):
         r["nombre"][:300], (r["provincia"] or "Buenos Aires")[:100], (r["ciudad"] or "Sin confirmar")[:200],
         (r["barrio"] or None) and r["barrio"][:200], (r["direccion"] or None) and r["direccion"][:500],
         _numero(r["latitud"]), _numero(r["longitud"]),
-        [t for t in (r["cocina"] or "").split(";") if t], r["categoria"] or "restaurant",
+        canonizar_lista((r["cocina"] or "").split(";")) or None, r["categoria"] or "restaurant",
         (r["telefono"] or None) and r["telefono"][:50], (r["website"] or None) and r["website"][:300],
         source_id, r["fuente"], "no_verified", (r["fecha_dato"] or None), hoy,
         (r.get("region") or None) and r["region"][:20], (r.get("partido") or None) and r["partido"][:100],

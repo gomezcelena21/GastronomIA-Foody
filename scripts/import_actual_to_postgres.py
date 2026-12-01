@@ -87,9 +87,11 @@ def map_province_city(barrio):
 def normalize_cuisine(raw):
     if not raw or raw.strip().lower() in ("no especificado",""):
         return []
-    parts = [p.strip().lower() for p in raw.split(";") if p.strip()]
-    # Keep lower, old transform will further normalize
-    return parts
+    # Un solo código por rubro («pizza» y «pizzeria» -> «pizzeria»), ver backend/rubros.py
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+    from rubros import canonizar_lista
+    return canonizar_lista(raw.split(";"))
 
 # Map tipo_establecimiento raw to category
 def map_category(t):
