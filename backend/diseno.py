@@ -23,6 +23,8 @@ from pathlib import Path
 from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional, Tuple
 
+import rubros as _rubros
+
 import difflib
 
 import conocimiento_foody as conocimiento
@@ -667,19 +669,17 @@ _TILDES_COCINA = {
     "rotiseria": "rotisería", "vineria": "vinería", "confiteria": "confitería", "arabe": "árabe",
     "comida_rapida": "comida rápida", "japonesa": "japonesa / sushi",
 }
-# La base repite el rubro en inglés («pizzeria;pizza», «cafe;coffee_shop»): se muestra una sola vez.
-_SINONIMOS_COCINA = {
-    "pizza": "pizzeria", "coffee_shop": "cafe", "ice_cream": "heladeria", "burger": "hamburguesa", "sushi": "japonesa",
-    "steak_house": "parrilla", "barbecue": "parrilla", "grill": "parrilla", "italian": "italiana",
-    "argentinian": "argentina", "fast_food": "comida_rapida", "sandwich": "sandwicheria", "empanada": "empanadas",
-    "chicken": "pollo", "bakery": "panaderia", "brewery": "cerveceria", "wine_bar": "vineria", "seafood": "mariscos",
-}
+_TILDES_COCINA.update({
+    "espanola": "española", "brasilena": "brasileña", "latinoamericana": "latinoamericana",
+    "mediterranea": "mediterránea", "judia": "judía", "de_autor": "de autor", "tenedor_libre": "tenedor libre",
+})
 
 
-def _nombre_cocina(c: Any) -> str:
-    """Nombre de cocina para mostrar: sin guion bajo y con tilde cuando corresponde."""
-    clave = normalizar(c).replace(" ", "_")
-    clave = _SINONIMOS_COCINA.get(clave, clave)
+def _nombre_cocina(c: Any) -> Optional[str]:
+    """Nombre de cocina para mostrar: un solo código por rubro (ver rubros.py), con tilde; None si es basura."""
+    clave = _rubros.canonizar(c)
+    if not clave:
+        return None
     return _TILDES_COCINA.get(clave, clave.replace("_", " "))
 
 
@@ -716,9 +716,9 @@ def explicar_recomendacion(r: dict, params: Optional[dict]) -> Optional[str]:
     motivos = []
     if p.get("ciudad") and normalizar(p["ciudad"]) in (normalizar(r.get("city")), normalizar(r.get("neighborhood"))):
         motivos.append("está en %s" % (r.get("neighborhood") or r.get("city")))
-    cocinas = [normalizar(c) for c in (r.get("cuisine_type") or [])]
+    cocinas = _rubros.canonizar_lista(r.get("cuisine_type"))
     for c in p.get("tipo_cocina") or []:
-        if normalizar(c) in cocinas:
+        if _rubros.canonizar(c) in cocinas:
             motivos.append("es de cocina %s" % _nombre_cocina(c))
     for clave, campo, texto in (("requiere_sin_tacc", "has_gluten_free_options", "opciones sin TACC"),
                                 ("requiere_vegetariano", "has_vegetarian_options", "opciones vegetarianas"),

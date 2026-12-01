@@ -16,6 +16,7 @@ from google.genai import types
 
 import cuota
 import diseno
+import rubros
 import persistencia
 import respaldo_ia
 from database import engine
@@ -336,10 +337,15 @@ class ChatService:
         if args.get("tipo_cocina"):
             cuisines = args["tipo_cocina"]
             if isinstance(cuisines, list):
-                cuisine_conditions = " OR ".join([f":cuisine_{i} = ANY(r.cuisine_type)" for i in range(len(cuisines))])
-                for i, c in enumerate(cuisines):
-                    params[f"cuisine_{i}"] = c.lower()
-                consulta += " AND (" + cuisine_conditions + ")"  # solo marcadores :cuisine_N, nunca texto del usuario
+                # «pizza» también encuentra los locales cargados como «pizzeria», «italian_pizza», etc.
+                # (rubros.py). && usa el índice GIN de cuisine_type; el valor va como parámetro.
+                buscadas: list = []
+                for c in cuisines:
+                    for v in (rubros.variantes(c) or [str(c).strip().lower()]):
+                        if v not in buscadas:
+                            buscadas.append(v)
+                params["cocinas"] = buscadas
+                consulta += " AND r.cuisine_type && CAST(:cocinas AS TEXT[])"
 
         if args.get("precio_maximo"):
             # los locales sin dato de precio se incluyen (casi ninguno lo tiene cargado)
@@ -400,7 +406,7 @@ class ChatService:
                     "address": row[5],
                     "latitude": float(row[6]) if row[6] else None,
                     "longitude": float(row[7]) if row[7] else None,
-                    "cuisine_type": row[8] if row[8] else [],
+                    "cuisine_type": rubros.canonizar_lista(row[8]),
                     "category": row[9],
                     "phone": row[10],
                     "website": row[11],
@@ -482,7 +488,7 @@ class ChatService:
                 "address": row[6],
                 "latitude": float(row[7]) if row[7] else None,
                 "longitude": float(row[8]) if row[8] else None,
-                "cuisine_type": row[9] if row[9] else [],
+                "cuisine_type": rubros.canonizar_lista(row[9]),
                 "category": row[10],
                 "phone": row[11],
                 "email": row[12],
@@ -573,7 +579,7 @@ class ChatService:
                     "city": row[3],
                     "latitude": float(row[4]) if row[4] else None,
                     "longitude": float(row[5]) if row[5] else None,
-                    "cuisine_type": row[6] if row[6] else [],
+                    "cuisine_type": rubros.canonizar_lista(row[6]),
                     "category": row[7],
                     "phone": row[8],
                     "price_range": row[9],

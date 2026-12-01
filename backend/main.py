@@ -31,6 +31,7 @@ from schemas import (
     SourceResponse, RecommendationScore
 )
 import diseno
+import rubros
 import persistencia
 import sesion
 import seguridad
@@ -355,7 +356,8 @@ def search_restaurants(
     
     # Cuisine filter
     if cuisine:
-        query = query.filter(Restaurant.cuisine_type.any(cuisine.lower()))
+        # «pizzeria» también encuentra «pizza», «italian_pizza», etc. (rubros.py); && usa el índice GIN.
+        query = query.filter(Restaurant.cuisine_type.overlap(rubros.variantes(cuisine) or [cuisine.strip().lower()]))
     
     # Price filter
     if price_max:
@@ -442,7 +444,7 @@ def search_restaurants(
             "address": r.address,
             "latitude": r.latitude,
             "longitude": r.longitude,
-            "cuisine_type": r.cuisine_type,
+            "cuisine_type": rubros.canonizar_lista(r.cuisine_type),
             "category": r.category,
             "phone": r.phone,
             "email": r.email,
@@ -515,7 +517,7 @@ def get_restaurant(restaurant_id: int, db: Session = Depends(get_db)):
         "address": restaurant.address,
         "latitude": restaurant.latitude,
         "longitude": restaurant.longitude,
-        "cuisine_type": restaurant.cuisine_type,
+        "cuisine_type": rubros.canonizar_lista(restaurant.cuisine_type),
         "category": restaurant.category,
         "phone": restaurant.phone,
         "email": restaurant.email,
@@ -587,7 +589,7 @@ def find_nearby(
                 "city": f[3],
                 "latitude": float(f[4]) if f[4] else None,
                 "longitude": float(f[5]) if f[5] else None,
-                "cuisine_type": f[6],
+                "cuisine_type": rubros.canonizar_lista(f[6]),
                 "category": f[7],
                 "distance_meters": round(float(f[8])) if f[8] is not None else None,
             }
@@ -892,8 +894,8 @@ def _calcular_get_cuisine_types(db: Session):
         ORDER BY cuisine
     """)
     result = db.execute(query)
-    cuisines = [row[0] for row in result.fetchall() if row[0]]
-    return {"cuisines": cuisines}
+    # Un solo código por rubro (rubros.py): sin «pizza» y «pizzeria» repetidos ni valores basura.
+    return {"cuisines": sorted(rubros.canonizar_lista(row[0] for row in result.fetchall()))}
 
 @app.get("/api/cuisines")
 def get_cuisine_types(db: Session = Depends(get_db)):
@@ -939,11 +941,13 @@ def _calcular_get_analytics(db: Session):
     """)).fetchall()
     
     # By cuisine (top 15)
-    by_cuisine = db.execute(text("""
-        SELECT COALESCE(cuisine, 'Sin especificar') as cuisine, COUNT(*) as count
-        FROM restaurants, unnest(cuisine_type) as cuisine
-        WHERE is_active = TRUE GROUP BY cuisine ORDER BY count DESC LIMIT 15
-    """)).fetchall()
+    # Se cuenta cada local una vez por rubro canónico («pizza» y «pizzeria» suman juntos).
+    from collections import Counter
+    conteo_rubros = Counter()
+    for (cocinas,) in db.execute(text(
+            "SELECT cuisine_type FROM restaurants WHERE is_active = TRUE AND cuisine_type IS NOT NULL")):
+        conteo_rubros.update(rubros.canonizar_lista(cocinas))
+    by_cuisine = conteo_rubros.most_common(15)
     
     # By category
     by_category = db.execute(text("""

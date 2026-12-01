@@ -181,7 +181,8 @@ class Cargador(unittest.TestCase):
     def test_tc068_valores_de_restaurants(self):
         v = cg.valores_restaurante(self.R, 7, date(2026, 11, 14))
         self.assertEqual(len(v), 19)                                  # una por columna del INSERT
-        self.assertEqual((v[0], v[1], v[5], v[7], v[11], v[13]), ("X", "CABA", -34.5, ["pizzeria", "pizza"], 7, "no_verified"))
+        self.assertEqual((v[0], v[1], v[5], v[7], v[11], v[13]), ("X", "CABA", -34.5, ["pizzeria"], 7, "no_verified"))
+        # «pizzeria;pizza» se guarda como un solo rubro (backend/rubros.py)
         self.assertIsNone(v[9])                                       # teléfono vacío -> NULL
         self.assertEqual(v[16:], ("GBA", "Lomas de Zamora", "GBA Sur"))   # jerarquía región > partido > zona
 

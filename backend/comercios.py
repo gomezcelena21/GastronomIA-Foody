@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import diseno
+import rubros
 from database import get_db
 from geografia import PROVINCIAS
 from models import Restaurant, RestaurantFeature, Source
@@ -165,7 +166,7 @@ def publicar_en_catalogo(db: Session, c: Comercio) -> None:
         name=c.nombre, province=provincia, city=c.localidad, neighborhood=c.localidad,
         region=region, zone_macro=zona,
         address=(c.direccion or None) if c.modalidad in ("local", "ambos") else None,
-        cuisine_type=diseno.cocinas_para([r for r in (c.rubros or "").split(",") if r]),
+        cuisine_type=rubros.canonizar_lista(diseno.cocinas_para([r for r in (c.rubros or "").split(",") if r])) or None,
         category="emprendimiento_online" if c.modalidad == "online" else "restaurant",
         phone=c.telefono or None, website=web, social_media=({"instagram": c.instagram} if c.instagram else None),
         source_id=fuente.source_id, source_type="registro_comercio", confidence_level="declarado_comercio",

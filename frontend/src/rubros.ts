@@ -28,6 +28,13 @@ const RUBRO: Record<string, [string, string]> = {
   mexicana: ['Mexicana', '🌮'], vegetariana: ['Vegetariana', '🥗'], saludable: ['Saludable', '🥗'],
   mariscos: ['Mariscos', '🦐'], peruana: ['Peruana', '🐟'], vineria: ['Vinería', '🍷'], empanadas: ['Empanadas', '🥟'],
   arabe: ['Árabe', '🥙'], china: ['China', '🥡'], asiatica: ['Asiática', '🥢'],
+  // Códigos de backend/rubros.py (un solo código por rubro).
+  vegana: ['Vegana', '🌱'], espanola: ['Española', '🥘'], francesa: ['Francesa', '🥐'], alemana: ['Alemana', '🌭'],
+  europea: ['Europea', '🍽️'], americana: ['Americana', '🍔'], latinoamericana: ['Latinoamericana', '🌮'],
+  brasilena: ['Brasileña', '🍖'], boliviana: ['Boliviana', '🍲'], venezolana: ['Venezolana', '🫓'],
+  colombiana: ['Colombiana', '🍲'], paraguaya: ['Paraguaya', '🍲'], india: ['India', '🍛'], armenia: ['Armenia', '🥙'],
+  judia: ['Judía', '🥯'], mediterranea: ['Mediterránea', '🫒'], picadas: ['Picadas', '🧀'],
+  de_autor: ['De autor', '🍽️'], tenedor_libre: ['Tenedor libre', '🍽️'], delicatessen: ['Delicatessen', '🧀'],
 }
 // Sin rubro en la base (un tercio de los locales): se mira el nombre y, si no dice nada, la categoría.
 const POR_NOMBRE: [RegExp, string][] = [
