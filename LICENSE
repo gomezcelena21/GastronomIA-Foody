@@ -1,21 +1,45 @@
-MIT License
+GastronomIA / Foody
+Copyright (c) 2026 Celena Gomez (GitHub: gomezcelena21). Todos los derechos reservados.
+All rights reserved.
 
-Copyright (c) 2026 gomezcelena21
+AUTORÍA
+GastronomIA y su asistente Foody son una creación de Celena Gomez. Esto incluye el código
+fuente, el diseño, la marca, los nombres «GastronomIA» y «Foody», los textos, las imágenes y
+la documentación de este repositorio, salvo lo indicado en «Contenido de terceros».
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+QUÉ NO SE PUEDE HACER SIN PERMISO
+Que el repositorio sea público permite verlo, pero no da permiso para usarlo. Sin autorización
+previa y por escrito de la autora, no se puede:
+  - copiar, reproducir ni descargar el código para usarlo en otro proyecto;
+  - modificarlo, adaptarlo ni crear obras derivadas;
+  - publicarlo, distribuirlo, sublicenciarlo ni venderlo;
+  - presentarlo, total o parcialmente, como trabajo propio o de otra persona;
+  - quitar o cambiar este aviso de autoría.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Las Condiciones de Servicio de GitHub permiten ver este repositorio y hacer un «fork» dentro de
+GitHub. Eso no otorga ningún otro derecho: un fork sigue siendo obra de Celena Gomez y sigue
+sujeto a esta licencia.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+SI SE COPIA
+Cualquier copia, total o parcial, sigue siendo obra de Celena Gomez y debe conservar este aviso.
+La autoría queda registrada en el historial de commits de este repositorio, con fecha.
+
+PEDIR PERMISO
+Para usar el proyecto (por ejemplo, con fines educativos), escribir a
+contacto.gastronomiaia@gmail.com o a través de https://github.com/gomezcelena21.
+
+CONTENIDO DE TERCEROS
+Este aviso no se aplica a lo que no es de la autora, que mantiene su propia licencia:
+  - Datos de OpenStreetMap: Open Database License (ODbL). © colaboradores de OpenStreetMap.
+  - Datos de Overture Maps Foundation: CDLA-Permissive-2.0 (y ODbL en los que vienen de OSM).
+  - Datos de BA Data (Gobierno de la Ciudad de Buenos Aires): CC-BY-2.5-AR.
+  - Bibliotecas y dependencias (backend/requirements*.txt y frontend/package.json): cada una
+    con su propia licencia.
+
+VERSIONES ANTERIORES
+Hasta el 1 de diciembre de 2026 este repositorio estuvo publicado bajo licencia MIT. Desde esa
+fecha, todo el contenido y sus versiones posteriores quedan bajo esta licencia.
+
+SIN GARANTÍA
+El software se ofrece «tal cual», sin garantía de ningún tipo. La autora no es responsable por
+daños derivados de su uso.
