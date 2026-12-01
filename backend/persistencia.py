@@ -67,8 +67,15 @@ class _BaseAlmacen:
                 return False
             try:
                 with self.engine.begin() as conn:
-                    for sql in _DDL:
-                        conn.exec_driver_sql(sql)
+                    # Si las tablas ya existen no se manda DDL: así la app puede usar un usuario
+                    # de la base SIN permiso para crear o borrar tablas (solo leer y escribir datos).
+                    # Postgres rechaza CREATE ... IF NOT EXISTS a quien no es dueño aunque ya exista.
+                    existen = conn.execute(text(
+                        "SELECT to_regclass('cuotas_diarias') IS NOT NULL"
+                        " AND to_regclass('sesiones_gemini') IS NOT NULL")).scalar()
+                    if not existen:
+                        for sql in _DDL:
+                            conn.exec_driver_sql(sql)
                     # Limpieza barata: los cupos de hace más de 60 días no se usan.
                     conn.execute(
                         text("DELETE FROM cuotas_diarias WHERE dia < :limite"),
