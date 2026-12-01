@@ -21,7 +21,9 @@ class Canonizar(unittest.TestCase):
                               ("coffee_shop", "cafe"), ("Café", "cafe"), ("ice_cream", "heladeria"),
                               ("burger", "hamburguesa"), ("hamburguesas", "hamburguesa"), ("sushi", "japonesa"),
                               ("steak_house", "parrilla"), ("fast_food", "comida_rapida"), ("bakery", "panaderia"),
-                              ("chinese", "china"), ("korean", "asiatica"), ("argentinian", "argentina")):
+                              ("chinese", "china"), ("korean", "asiatica"), ("argentinian", "argentina"),
+                              ("canteen", "comida_casera"), ("soup", "comida_casera"), ("hemmos", "arabe"),
+                              ("acai", "saludable"), ("duck", "asiatica"), ("al_plato_y_para_llevar", "comida_casera")):
             with self.subTest(valor=valor):
                 self.assertEqual(rubros.canonizar(valor), codigo)
 
