@@ -32,6 +32,7 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS respaldo_rubros_20261201 AS
   SELECT restaurant_id, cuisine_type FROM restaurants;
 
+DROP TABLE IF EXISTS pg_temp.mapa_rubros;
 CREATE TEMP TABLE mapa_rubros (valor TEXT PRIMARY KEY, codigo TEXT NOT NULL) ON COMMIT DROP;
 INSERT INTO mapa_rubros (valor, codigo) VALUES
   %s;
