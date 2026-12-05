@@ -270,8 +270,10 @@ async def rutas_trampa(request: Request, call_next):
     ruta = request.url.path
     ip = request.client.host if request.client else "desconocida"
     if trampas.es_trampa(ruta):
-        _bloqueos_trampas.bloquear(ip)
-        log.warning("TRAMPA ip=%s metodo=%s ruta=%r", ip, request.method, ruta[:200])
+        bloquear = trampas.ip_bloqueable(ip)
+        if bloquear:
+            _bloqueos_trampas.bloquear(ip)
+        log.warning("TRAMPA ip=%s bloqueada=%s metodo=%s ruta=%r", ip, bloquear, request.method, ruta[:200])
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     if ruta.startswith("/api/"):
         espera = _bloqueos_trampas.segundos_restantes(ip)

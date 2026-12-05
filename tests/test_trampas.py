@@ -43,6 +43,16 @@ class Deteccion(unittest.TestCase):
             self.assertFalse(trampas.es_trampa(ruta), ruta)
 
 
+class IpBloqueable(unittest.TestCase):
+    def test_solo_ips_publicas_que_no_son_de_cloudflare(self):
+        self.assertTrue(trampas.ip_bloqueable("190.49.10.165"))
+        self.assertTrue(trampas.ip_bloqueable("2a02:4780::1"))
+        for ip in ("10.206.27.33", "172.16.0.5", "192.168.1.10", "127.0.0.1", "::1",
+                   "104.23.243.130", "172.71.28.135", "198.41.230.252", "162.159.114.33",
+                   "2606:4700::1111", "desconocida", "testclient", ""):
+            self.assertFalse(trampas.ip_bloqueable(ip), ip)
+
+
 class BloqueosAcotados(unittest.TestCase):
     def test_bloquea_y_vence(self):
         b = trampas.Bloqueos(duracion_seg=100)
@@ -65,7 +75,9 @@ class BloqueosAcotados(unittest.TestCase):
 class Integracion(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.c = TestClient(main.app)
+        cls.c = TestClient(main.app, client=("81.2.69.142", 50000))     # una IP pública cualquiera
+        cls.c_cloudflare = TestClient(main.app, client=("104.23.243.130", 50000))
+        cls.c_privada = TestClient(main.app, client=("10.206.27.33", 50000))
 
     def setUp(self):
         os.environ.pop("TRAMPAS_ACTIVAS", None)
@@ -81,7 +93,7 @@ class Integracion(unittest.TestCase):
             trampa = self.c.get("/api/backend/.env")
         self.assertEqual(trampa.status_code, 404)
         self.assertEqual(trampa.json(), normal.json())
-        self.assertTrue(any("TRAMPA" in linea and "testclient" in linea for linea in cap.output), cap.output)
+        self.assertTrue(any("TRAMPA" in linea and "81.2.69.142" in linea and "bloqueada=True" in linea for linea in cap.output), cap.output)
 
     def test_ip_queda_bloqueada_en_la_api_pero_no_en_ping_ni_health(self):
         self.c.get("/wp-login.php")
@@ -89,6 +101,15 @@ class Integracion(unittest.TestCase):
         self.assertEqual(r.status_code, 429)
         self.assertIn("retry-after", r.headers)
         self.assertEqual(self.c.get("/ping").status_code, 200)
+
+    def test_ip_de_cloudflare_o_privada_se_anota_pero_no_se_bloquea(self):
+        # Si la IP real no llegara bien, bloquear un nodo de Cloudflare dejaría afuera a mucha gente.
+        for cliente in (self.c_cloudflare, self.c_privada):
+            with self.assertLogs("gastronomia", level="WARNING") as cap:
+                self.assertEqual(cliente.get("/.env").status_code, 404)
+            self.assertTrue(any("bloqueada=False" in linea for linea in cap.output), cap.output)
+            self.assertEqual(main._bloqueos_trampas.cantidad(), 0)
+            self.assertEqual(cliente.get("/api/restaurants?limit=0").status_code, 422)  # sigue pasando
 
     def test_sin_trampa_no_hay_bloqueo(self):
         # limit=0 falla por validación (422) antes de tocar la base: sirve para probar sin PostgreSQL

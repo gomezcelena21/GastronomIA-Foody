@@ -17,6 +17,7 @@ Importante:
 - La memoria está acotada: aunque lleguen miles de IPs distintas no crece sin límite.
 - Se apaga con TRAMPAS_ACTIVAS=0 y el bloqueo dura TRAMPAS_BLOQUEO_SEG (900 s por defecto).
 """
+import ipaddress
 import os
 import threading
 import time
@@ -113,6 +114,27 @@ class Bloqueos:
     def cantidad(self) -> int:
         with self._lock:
             return len(self._hasta)
+
+
+# Rangos de Cloudflare (los mismos de deploy/entrypoint.sh). Si la IP real del visitante no llegara
+# bien y apareciera la de un nodo de Cloudflare o de la red privada, bloquearla dejaría afuera a
+# todas las personas que pasan por ahí. En ese caso se anota el aviso pero NO se bloquea.
+_REDES_NO_BLOQUEABLES = tuple(ipaddress.ip_network(r) for r in (
+    "173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,"
+    "190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,"
+    "104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,"
+    "2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32").split(","))
+
+
+def ip_bloqueable(ip: str) -> bool:
+    """False si la IP es privada, local, ilegible o de Cloudflare: ahí hay mucha gente detrás."""
+    try:
+        direccion = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if not direccion.is_global:
+        return False
+    return not any(direccion in red for red in _REDES_NO_BLOQUEABLES if red.version == direccion.version)
 
 
 def activas() -> bool:
