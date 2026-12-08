@@ -6,7 +6,7 @@ fastapi>=0.165.0
 starlette>=1.10.0          # corrige CVE-2026-48710 (Host malformado). Para StaticFiles en Windows: >=1.1.0
 uvicorn>=0.54.0
 sqlalchemy>=2.1.9
-geoalchemy2>=0.15
+geoalchemy2>=0.21.0
 psycopg2-binary>=2.9.13
 python-dotenv>=1.2.4
 pydantic>=2.14.4
