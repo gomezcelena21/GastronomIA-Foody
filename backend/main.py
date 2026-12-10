@@ -35,6 +35,7 @@ import rubros
 import persistencia
 import sesion
 import seguridad
+import trampas
 from seguridad import usuario_actual, usuario_opcional
 import comercios
 from comercios import router as router_comercios
@@ -253,6 +254,32 @@ async def limitar_por_ip(request: Request, call_next):
         if not _limitador_general.permitir(ip):
             return JSONResponse({"detail": "Demasiados pedidos. Esperá un minuto."}, status_code=429,
                                 headers={"Retry-After": "60"})
+    return await call_next(request)
+
+
+# Rutas trampa: los bots que rastrean servidores piden /.env, /wp-login.php, ../../etc/passwd...
+# Una persona real nunca. Se anota el aviso con la IP real (buscar TRAMPA en los logs de Render),
+# la IP queda bloqueada unos minutos y el bot recibe un 404 igual al de cualquier ruta inexistente.
+_bloqueos_trampas = trampas.Bloqueos(duracion_seg=trampas.duracion_bloqueo())
+
+
+@app.middleware("http")
+async def rutas_trampa(request: Request, call_next):
+    if not trampas.activas() or request.method == "OPTIONS":
+        return await call_next(request)
+    ruta = request.url.path
+    ip = request.client.host if request.client else "desconocida"
+    if trampas.es_trampa(ruta):
+        bloquear = trampas.ip_bloqueable(ip)
+        if bloquear:
+            _bloqueos_trampas.bloquear(ip)
+        log.warning("TRAMPA ip=%s bloqueada=%s metodo=%s ruta=%r", ip, bloquear, request.method, ruta[:200])
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    if ruta.startswith("/api/"):
+        espera = _bloqueos_trampas.segundos_restantes(ip)
+        if espera:
+            return JSONResponse({"detail": "Demasiados pedidos. Esperá un rato."}, status_code=429,
+                                headers={"Retry-After": str(espera)})
     return await call_next(request)
 
 
