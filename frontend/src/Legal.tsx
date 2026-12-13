@@ -30,7 +30,7 @@ export default function Legal({ pagina }: { pagina: Pagina }) {
 
       <main className="legal-main">
         {pagina === 'privacidad' ? <Privacidad /> : <Terminos />}
-        <p className="legal-fecha">Última actualización: noviembre de 2026.</p>
+        <p className="legal-fecha">Última actualización: diciembre de 2026.</p>
       </main>
 
       <footer className="legal-pie">
@@ -95,6 +95,7 @@ function Privacidad() {
       </p>
       <ul>
         <li><b>Google:</b> inicio de sesión con Google y proveedor del modelo de inteligencia artificial que redacta las respuestas de Foody.</li>
+        <li><b>Proveedor de respaldo de inteligencia artificial (Groq):</b> si el servicio principal no está disponible o llegó a su límite, el texto de tu consulta puede enviarse a un segundo proveedor de IA para redactar la respuesta.</li>
         <li><b>Hosting y base de datos:</b> servidores donde se aloja la aplicación y la base PostgreSQL.</li>
         <li><b>Monitoreo de errores:</b> si está configurado, un servicio que recibe reportes técnicos sin datos personales deliberados.</li>
       </ul>
@@ -128,9 +129,11 @@ function Privacidad() {
 
       <h2>9. Cookies y almacenamiento del navegador</h2>
       <p>
-        No usamos cookies publicitarias. Guardamos en el almacenamiento de la sesión del navegador el
-        token de sesión, tus preferencias y la pestaña abierta. Se borran al cerrar la sesión o el
-        navegador, según el caso. El inicio de sesión con Google puede usar sus propias cookies.
+        No usamos cookies publicitarias. Guardamos en el almacenamiento local de tu navegador la sesión
+        iniciada con Google (vence a las 12 horas o cuando cerrás sesión), tus preferencias y cuál es tu
+        conversación activa; esos datos quedan aunque cierres el navegador hasta que cierres sesión. La
+        pestaña abierta se guarda solo durante la sesión del navegador. El inicio de sesión con Google
+        puede usar sus propias cookies.
       </p>
 
       <h2>10. Menores de edad</h2>
