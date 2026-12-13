@@ -15,7 +15,7 @@ google-auth>=2.63.1      # login con Google (verifica el ID token)
 httpx>=0.28.1              # solo para las pruebas de la API (TestClient)
 
 # SDK oficial de Gemini (el viejo "google-generativeai" está obsoleto).
-google-genai>=3.6.1
+google-genai>=3.7.0
 
 # Sentry es opcional: sin SENTRY_DSN no se envía nada.
 sentry-sdk>=3.0.1          # la v3 ya trae la integración con FastAPI (no existe el extra [fastapi])
